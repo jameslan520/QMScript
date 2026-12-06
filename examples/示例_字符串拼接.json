@@ -1,0 +1,84 @@
+{
+  "name": "\u793a\u4f8b_\u5b57\u7b26\u4e32\u62fc\u63a5",
+  "isSelected": false,
+  "repeatCount": 1,
+  "commands": [
+    {
+      "type": "concat",
+      "name": "prefix",
+      "template": "\u8ba2\u5355\u53f7 ",
+      "trimValues": true,
+      "id": "a6302ddecb7841b9adf0c64ac6cb8483",
+      "enabled": true,
+      "label": "\u5b57\u9762\u6587\u672c\u4e5f\u53ef\u4ee5\u76f4\u63a5\u5b58\u5165\u53d8\u91cf",
+      "comment": ""
+    },
+    {
+      "type": "setvar",
+      "name": "no",
+      "expression": "1001",
+      "id": "a24c9c95be7d432990d9e8c08c04dbfd",
+      "enabled": true,
+      "label": "\u7f16\u53f7",
+      "comment": ""
+    },
+    {
+      "type": "setvar",
+      "name": "i",
+      "expression": "3",
+      "id": "83933fa50b1148a697c034037511f366",
+      "enabled": true,
+      "label": "\u5e8f\u53f7",
+      "comment": ""
+    },
+    {
+      "type": "concat",
+      "name": "line",
+      "template": "{{prefix}}{{no}} \u7b2c {{i}} \u6761",
+      "trimValues": true,
+      "id": "9258227c1c5b4391a02a21b8d576cbd8",
+      "enabled": true,
+      "label": "\u62fc\u63a5\uff1a\u53d8\u91cf\u4e0e\u5b57\u9762\u6587\u672c\u6df7\u5408\uff0c\u81ea\u52a8\u53bb\u53d8\u91cf\u5c3e\u90e8\u7a7a\u767d",
+      "comment": ""
+    },
+    {
+      "type": "text",
+      "value": "{{line}}",
+      "method": "Unicode",
+      "trimVariables": true,
+      "id": "843d4efb05054f01974e18ab2e1d0c17",
+      "enabled": true,
+      "label": "\u901a\u8fc7\u53d8\u91cf\u8f93\u51fa\u62fc\u63a5\u540e\u7684\u5b57\u7b26\u4e32",
+      "comment": ""
+    },
+    {
+      "type": "key",
+      "key": "Enter",
+      "action": "Press",
+      "id": "7e8f382cc2d54df0b349b948dc68a2db",
+      "enabled": true,
+      "label": "\u6362\u884c",
+      "comment": ""
+    },
+    {
+      "type": "concat",
+      "name": "raw",
+      "template": "\u5e26\u5c3e\u7a7a\u683c  {{prefix}}  ",
+      "trimValues": false,
+      "id": "9c4119d20e4446989c1ebaede2809aa6",
+      "enabled": true,
+      "label": "\u6f14\u793a TrimValues=false \u4fdd\u7559\u5c3e\u90e8\u7a7a\u767d",
+      "comment": ""
+    },
+    {
+      "type": "text",
+      "value": "[{{raw}}]",
+      "method": "Unicode",
+      "trimVariables": false,
+      "id": "7b6b3ec8a2a34d78b63a4a29f408701a",
+      "enabled": true,
+      "label": "\u4fdd\u7559\u5c3e\u90e8\u7a7a\u767d\u8f93\u51fa\uff08\u5bf9\u6bd4\u7528\uff09",
+      "comment": ""
+    }
+  ]
+}

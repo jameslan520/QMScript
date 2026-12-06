@@ -1,0 +1,117 @@
+{
+  "name": "\u793a\u4f8b_\u53d8\u91cf\u8fd0\u7b97",
+  "isSelected": false,
+  "repeatCount": 1,
+  "commands": [
+    {
+      "type": "setvar",
+      "name": "count",
+      "expression": "0",
+      "id": "455ea8f1f3d34f488bcd5a6e90d7a6de",
+      "enabled": true,
+      "label": "\u521d\u59cb\u5316\u8ba1\u6570\u5668\u4e0e\u6b65\u957f",
+      "comment": ""
+    },
+    {
+      "type": "setvar",
+      "name": "step",
+      "expression": "2",
+      "id": "d56c427ff0bb41d28caace857a962626",
+      "enabled": true,
+      "label": "",
+      "comment": ""
+    },
+    {
+      "type": "loop",
+      "count": 5,
+      "indexVar": "i",
+      "waitMs": 50,
+      "body": [
+        {
+          "type": "incvar",
+          "name": "count",
+          "step": "{{step}}",
+          "id": "5e963d73dbfb43dbbcfe6a91b7bed7cd",
+          "enabled": true,
+          "label": "\u8ba1\u6570\u5668\u52a0\u4e0a\u6b65\u957f",
+          "comment": ""
+        },
+        {
+          "type": "decvar",
+          "name": "tmp",
+          "step": "1",
+          "id": "329dff74704841d096c5f42b0076642b",
+          "enabled": true,
+          "label": "\u4e34\u65f6\u53d8\u91cf\u9012\u51cf",
+          "comment": ""
+        },
+        {
+          "type": "setvar",
+          "name": "result",
+          "expression": "({{count}} + {{i}}) * {{step}} / 2",
+          "id": "62bfdf436e3f4cb497e9cd608838664f",
+          "enabled": true,
+          "label": "\u590d\u5408\u8868\u8fbe\u5f0f\uff1a\u62ec\u53f7+\u4e58\u9664",
+          "comment": ""
+        },
+        {
+          "type": "text",
+          "value": "\u7b2c{{i}}\u8f6e result={{result}} ",
+          "method": "Unicode",
+          "id": "f86b0c1abd204e038a2a3e0bea0c5945",
+          "enabled": true,
+          "label": "\u5f55\u5165\u7ed3\u679c",
+          "comment": ""
+        },
+        {
+          "type": "key",
+          "key": "Enter",
+          "action": "Press",
+          "id": "72c4062f56cd4ac7bfe0b82b8f727a1d",
+          "enabled": true,
+          "label": "",
+          "comment": ""
+        }
+      ],
+      "id": "9bec12b473a941048cd3b2d374daf4cf",
+      "enabled": true,
+      "label": "\u5faa\u73af 5 \u6b21\uff0c\u6f14\u793a\u9012\u589e\u9012\u51cf\u4e0e\u8868\u8fbe\u5f0f",
+      "comment": ""
+    },
+    {
+      "type": "if",
+      "condition": {
+        "kind": "ExpressionTrue",
+        "value": "{{count}} > 8",
+        "varName": "count",
+        "expected": "8"
+      },
+      "then": [
+        {
+          "type": "text",
+          "value": "count \u8d85\u8fc7 8",
+          "method": "Unicode",
+          "id": "a70079d915c744e29977274043e16317",
+          "enabled": true,
+          "label": "",
+          "comment": ""
+        }
+      ],
+      "else": [
+        {
+          "type": "text",
+          "value": "count \u672a\u8d85\u8fc7 8",
+          "method": "Unicode",
+          "id": "fa3d46d294864fd29bffaf83396f0795",
+          "enabled": true,
+          "label": "",
+          "comment": ""
+        }
+      ],
+      "id": "63d79a3fe41b486e918537aa706489e4",
+      "enabled": true,
+      "label": "\u8868\u8fbe\u5f0f\u5224\u65ad\uff1acount \u662f\u5426\u5927\u4e8e 8",
+      "comment": ""
+    }
+  ]
+}

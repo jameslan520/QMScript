@@ -1,0 +1,65 @@
+{
+  "name": "\u793a\u4f8b_\u6279\u91cf\u5f55\u5165",
+  "isSelected": false,
+  "repeatCount": 1,
+  "commands": [
+    {
+      "type": "hotkey",
+      "keys": [
+        "Ctrl",
+        "A"
+      ],
+      "id": "00c907f6bd1d4c33a18e65e839fcc18c",
+      "enabled": true,
+      "label": "\u5168\u9009\u5f53\u524d\u8f93\u5165\u6846",
+      "comment": ""
+    },
+    {
+      "type": "text",
+      "value": "\u7f16\u53f7 ",
+      "method": "Unicode",
+      "id": "9ab90377ced442a6979d9097bb9e3fdd",
+      "enabled": true,
+      "label": "\u8f93\u5165\u524d\u7f00",
+      "comment": ""
+    },
+    {
+      "type": "loop",
+      "count": 3,
+      "indexVar": "i",
+      "waitMs": 100,
+      "body": [
+        {
+          "type": "text",
+          "value": "{{i}}",
+          "method": "Unicode",
+          "id": "62e822d694fd4b54967f9811a223b27e",
+          "enabled": true,
+          "label": "",
+          "comment": ""
+        },
+        {
+          "type": "key",
+          "key": "Tab",
+          "action": "Press",
+          "id": "e2a87c28d25c49dfa267e7cdc5eefc47",
+          "enabled": true,
+          "label": "",
+          "comment": ""
+        },
+        {
+          "type": "delay",
+          "ms": 100,
+          "id": "d1545f7e858b48f78e838f5fcf2f86f9",
+          "enabled": true,
+          "label": "",
+          "comment": ""
+        }
+      ],
+      "id": "6b2e83f29f324412b421b91447909180",
+      "enabled": true,
+      "label": "\u5faa\u73af\u4e09\u6b21",
+      "comment": ""
+    }
+  ]
+}

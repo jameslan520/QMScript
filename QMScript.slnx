@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/QMScript.App/QMScript.App.csproj" />
+    <Project Path="src/QMScript.Core/QMScript.Core.csproj" />
+    <Project Path="src/QMScript.Native/QMScript.Native.csproj" />
+  </Folder>
+</Solution>

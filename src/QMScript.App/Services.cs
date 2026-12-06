@@ -1,0 +1,85 @@
+using System.Windows;
+using QMScript.Core;
+using QMScript.Native;
+
+namespace QMScript.App;
+
+public sealed class AppEnvironmentProbe : IEnvironmentProbe
+{
+    private readonly ForegroundTracker _tracker;
+    private readonly Window _window;
+
+    public AppEnvironmentProbe(ForegroundTracker tracker, Window window)
+    {
+        _tracker = tracker;
+        _window = window;
+    }
+
+    public string GetForegroundTitle() => Dispatch(() => _tracker.TargetTitle);
+
+    public string GetForegroundProcess() => Dispatch(() => _tracker.TargetProcess);
+
+    public string GetClipboardText() => Dispatch(() =>
+    {
+                try { return System.Windows.Clipboard.GetText(); }
+        catch { return ""; }
+    });
+
+    private T Dispatch<T>(Func<T> action)
+    {
+        if (_window.Dispatcher.CheckAccess()) return action();
+        return _window.Dispatcher.Invoke(action);
+    }
+}
+
+public sealed class AppInputInjector : IInputInjector
+{
+    private readonly InputInjector _inner = new();
+    private readonly Window _window;
+
+    public AppInputInjector(Window window) => _window = window;
+
+    public void KeyDown(string key) => _inner.KeyDown(key);
+
+    public void KeyUp(string key) => _inner.KeyUp(key);
+
+    public void Press(string key) => _inner.Press(key);
+
+    public void Hotkey(string[] keys) => _inner.Hotkey(keys);
+
+    public void TypeText(string text, TextMethod method)
+    {
+        if (method != TextMethod.Clipboard)
+        {
+            _inner.TypeText(text, method);
+            return;
+        }
+        _window.Dispatcher.Invoke(() =>
+        {
+            try
+            {
+                System.Windows.Clipboard.SetText(text);
+                _inner.Hotkey(new[] { "Ctrl", "V" });
+            }
+            catch
+            {
+                _inner.TypeText(text, TextMethod.Unicode);
+            }
+        });
+    }
+
+    public void Mouse(MouseCommand command) => _inner.Mouse(command);
+}
+
+public sealed class TextLogger : IRunLogger
+{
+    private readonly Action<string> _write;
+
+    public TextLogger(Action<string> write) => _write = write;
+
+    public void Log(string message)
+    {
+        try { _write($"[{DateTime.Now:HH:mm:ss}] {message}"); }
+        catch { }
+    }
+}

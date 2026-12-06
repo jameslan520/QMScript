@@ -1,0 +1,30 @@
+<Window x:Class="QMScript.App.CodeEditorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="脚本代码放大编辑" Height="640" Width="920" MinHeight="360" MinWidth="560"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <DockPanel Margin="12">
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <TextBlock x:Name="TitleText" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            <TextBlock x:Name="HintText" Margin="0,4,0,0" FontSize="12" TextWrapping="Wrap"
+                       Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"/>
+            <DockPanel Margin="0,8,0,0">
+                <TextBlock DockPanel.Dock="Left" Text="插入常用模板：" VerticalAlignment="Center"
+                           Margin="0,0,8,0" FontSize="12"/>
+                <ComboBox x:Name="TemplateBox" Width="250" FontSize="12"
+                          DisplayMemberPath="Name" SelectionChanged="TemplateBox_SelectionChanged"
+                          ToolTip="选择后在当前光标位置插入对应语言的代码片段"/>
+                <TextBlock x:Name="TemplateHint" Margin="10,0,0,0" VerticalAlignment="Center"
+                           FontSize="12" Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"/>
+            </DockPanel>
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+            <Button Content="取消" IsCancel="True" MinWidth="80" Margin="0,0,8,0"/>
+            <Button Content="确定" IsDefault="True" Click="Ok_Click" MinWidth="80"/>
+        </StackPanel>
+        <TextBox x:Name="CodeBox" AcceptsReturn="True" AcceptsTab="True"
+                 FontFamily="Consolas" FontSize="14"
+                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                 TextWrapping="NoWrap"/>
+    </DockPanel>
+</Window>

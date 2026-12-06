@@ -1,0 +1,117 @@
+QMScript 自动化助手 - 绿色版
+========================================
+
+【启动】
+双击根目录的 QMScript.exe 启动（这是启动器，体积仅 11KB，不依赖 .NET）。
+- 启动器会先检测系统是否安装了 .NET 10 桌面运行时（Microsoft.WindowsDesktop.App 10.x）：
+    · 已安装：直接启动 App\QMScript.App.exe，无额外提示。
+    · 未安装：弹出提示窗口，点“安装 .NET 10 运行时”会自动以管理员权限打开
+      RuntimeSetup\windowsdesktop-runtime-10.0.15-win-x64.exe 的安装界面；
+      按提示安装完成后，重新双击 QMScript.exe 即可。
+- 主程序与 .NET 运行时分离：App\QMScript.App.exe（25MB）不含运行时，运行时由 RuntimeSetup 目录的安装包单独提供。
+- 目标电脑若已装 .NET 10 桌面运行时，可直接运行 App\QMScript.App.exe；否则请务必从 QMScript.exe 启动。
+
+【绿色/便携特性】
+- 程序目录下存在 portable 标记文件时，脚本与设置保存在本目录的 Data 文件夹：
+    Data\Scripts\  —— 脚本 JSON（可复制到别的机器继续使用）
+    Data\settings.json —— 热键等设置
+- 整个文件夹复制到其他 Windows 电脑（Win10/11 x64）即可使用。
+- 若删除 portable 标记，程序改为把数据写入系统 AppData（%AppData%\QMScript）。
+
+【全局热键】（可在“热键设置”页修改并捕获）
+  Ctrl+Alt+Shift+R  开始/停止录制
+  Ctrl+Alt+Shift+S  运行勾选的脚本
+  Ctrl+Alt+Shift+Q  紧急停止
+
+【使用帮助】
+- 程序顶部菜单“帮助 → 使用帮助”可打开内置帮助窗口，包含快速上手、热键、编辑、变量表达式、命令参考与常见问题；无需外部文件。
+- “帮助 → 关于 QMScript”查看版本信息；托盘右键菜单也有“使用帮助”入口。
+
+【快速上手】
+1. 打开程序，左侧点击脚本名称切换到该脚本编辑；点击名称左侧的复选框勾选要运行的脚本（可勾选多个，按列表顺序依次执行）。
+2. 把光标放到目标程序的输入框，按 Ctrl+Alt+Shift+S。
+3. 运行时右下角会出现状态窗，显示脚本名、轮次、步数与用时，可点“停止运行”。
+4. 录制：按 Ctrl+Alt+Shift+R 开始，在目标应用正常操作，再按一次结束，自动生成脚本。
+5. 编辑：中间“可视化编辑”用树+右侧属性面板，“文本编辑(JSON)”可直接改 JSON 后点“应用文本”。
+6. 托盘驻留：关闭主窗口（右上角 ×）只是收起到托盘，程序继续运行，全局热键照常生效；双击托盘图标或右键“显示 / 隐藏窗口”可重新打开主窗口，录制/运行脚本时窗口也会自动收起。彻底退出请在托盘右键菜单点“退出”。
+6. 运行次数填 0 表示无限循环；填 N 表示执行 N 轮。
+
+【可视化编辑操作】
+- 添加命令：追加到当前列表末尾；插入命令：插到选中命令之前。
+- 多选：按住 Ctrl 逐个点击；连续多选：先点第一条，再按住 Shift 点最后一条。
+- 批量操作：多选后可批量删除、复制、粘贴、上移/下移、降级/升级。
+- 拖拽移动：按住命令拖到目标位置，插到目标上半部之前、下半部之后；可拖入循环/判断的子级。
+- 双击命令名称：进入行内编辑，回车保存、Esc 取消。
+- 在右侧属性面板修改参数后，可视化编辑树的标题与文本编辑 (JSON) 会自动同步并保存。
+- Delete 键删除所选命令，Esc 取消选择。
+- 滚动条滑块可直接拖动；拖动滚动条不会误触发命令拖拽。
+
+【变量与表达式计算】
+- 命令类型新增"变量递增""变量递减"，属性：Name（变量名）、Step（步长，默认 1，支持表达式）。
+- 变量赋值命令的 Expression 升级为完整表达式，支持：
+    · 四则运算 + - * / 和取模 %
+    · 括号 ( ) 与运算优先级，如 ({{count}} + {{i}}) * 2 / 3
+    · 变量引用 {{变量名}} 或直接写变量名；未定义变量按 0 处理
+    · 负数、小数；函数 abs/min/max/round/floor/ceil/sqrt/pow
+- 示例：{{i}} + 1、{{count}} * {{step}}、abs(0 - {{n}})、max({{a}}, {{b}})
+- 判断条件新增"ExpressionTrue"：表达式结果非 0 即成立，如 {{count}} > 8。
+- 表达式计算失败（如除零、括号不匹配）会写入状态栏，不会中断整个脚本。
+- 示例脚本"示例_变量运算.json"演示递增、递减、复合表达式与表达式判断。
+
+【字符串拼接与尾部空白清理】
+- 命令类型新增"字符串拼接"，属性：
+    · Name（结果变量名）
+    · Template（拼接模板）：字面文本与 {{变量名}} 任意混合，如 "订单号 {{no}} 第 {{i}} 条"
+    · TrimValues（默认 True）：变量值转字符串时自动去掉尾部空白（空格/Tab/换行），只去尾部、保留字面文本中的空格
+- 拼接结果存入变量后，用"文本"命令 Value 写 {{变量名}} 即可输出该字符串，实现"通过变量输出字符串"。
+- 例如变量 no="1001  "（尾部带空格），模板 "编号 {{no}}" 默认输出 "编号 1001"；设 TrimValues=False 则保留为 "编号 1001  "。
+- "文本"命令新增 TrimVariables 属性（默认 True），录入时 {{变量}} 展开同样自动去尾部空白。
+- 示例脚本"示例_字符串拼接.json"演示变量与字符串拼接、变量输出、尾部空白清理与保留对比。
+
+【脚本块（JavaScript / C#）】
+- 当内置表达式不够用时，用“脚本块”命令写代码处理复杂运算与字符串。选中后右侧属性面板下方出现代码编辑框；点上方“放大编辑”按钮可在独立大窗口中编辑代码，窗口可自由拉伸，点“确定”写回脚本。
+- 属性：Language（JavaScript / CSharp）、Code（代码正文，最后一行表达式或 return 的值作为结果）、InputVars（要注入的变量名，逗号分隔，脚本内按同名字符串变量访问）、OutputVar（结果写回的变量名）、TimeoutMs（超时毫秒）。
+- JavaScript 示例：return parseInt(a) * parseInt(b) + 1;
+  C# 示例：return int.Parse(a) * int.Parse(b) + 1;
+- 结果写入 OutputVar 后，在“文本”命令用 {{变量名}} 引用即可录入。
+- 安全：JS 走沙箱（不暴露系统 API，有语句数与超时上限）；C# 在独立进程执行，死循环可强制终止。C# 能力完整，请只运行自己编写、可信任的代码。
+- 示例脚本“示例_脚本块.json”演示两种语言的运算与字符串处理。
+
+【嵌入代码块常用语法】
+- 执行方式：JS 代码被包在函数体内（写 return 返回结果，无 return 取最后一条表达式的值）；
+  C# 代码被包在静态方法中，已自动 using System / System.Linq / System.Text /
+  System.Collections.Generic，只能写方法体语句，不要写 using、namespace、class 声明。
+- InputVars 里列出的变量按同名字符串注入；代码块里写 {{变量名}} 不会被替换，必须靠 InputVars 取值。
+- JavaScript 常用：
+    return parseInt(a) + parseFloat(b) * 2;
+    return name.trim() + "-" + a.padStart(4, "0");
+    return parseInt(score) >= 60 ? "及格" : "不及格";
+    var s = 0; for (var i = 1; i <= 10; i++) { s += i; } return s;
+    var arr = text.split(","); return arr.length + "-" + arr[0];
+    return text.replace(/[0-9]/g, "").toUpperCase();
+- C# 常用：
+    return int.Parse(a) + double.Parse(b) * 2;
+    return name.TrimEnd() + "-" + a.PadLeft(4, '0');
+    return int.Parse(score) >= 60 ? "及格" : "不及格";
+    int s = 0; for (int i = 1; i <= 10; i++) { s += i; } return s;
+    return string.Join(",", text.Split(',').Reverse());
+    return DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+- 完整示例（JS）：InputVars 填 no,name，OutputVar 填 result，Code 写：
+    var id = String(no).trim().padStart(5, "0");
+    return "订单" + id + "-" + name.trim();
+  结果用“文本”命令写 {{result}} 输出。
+- 注意：输入变量都是字符串，a + b 在 JS 里是拼接、在 C# 里会编译失败，先做数值转换；
+  C# 建议始终写 return；代码异常只写入状态栏，不中断整个脚本。
+- 代码较多时点代码框上方“放大编辑”，在独立大窗口中编写；窗口顶部“插入常用模板”下拉框
+  会按当前语言列出 return 表达式、数字转换、字符串处理、条件三元、for 循环、JSON / LINQ、
+  正则 / 时间、try-catch 等常用片段，选中后插入到光标位置，可继续修改。
+
+【权限说明】
+- 若目标程序以管理员权限运行，本程序也需“以管理员身份运行”，否则键盘鼠标注入无效。
+- 录制与脚本全程本地保存，不联网。请勿用于采集密码等敏感输入。
+
+【常见问题】
+- 热键无反应：检查“热键设置”页是否提示冲突，换一组按键后点“应用热键”。
+- 首次运行被安全软件拦截：本程序使用全局钩子与 SendInput，属于自动化工具常见行为，请按需放行。
+
+版本：绿色便携版 win-x64

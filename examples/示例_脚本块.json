@@ -1,0 +1,87 @@
+{
+  "name": "\u793a\u4f8b_\u811a\u672c\u5757",
+  "isSelected": false,
+  "repeatCount": 1,
+  "commands": [
+    {
+      "type": "setvar",
+      "name": "a",
+      "expression": "12",
+      "id": "9b8a3e56a68b4afbbba65d63e2b7e1be",
+      "enabled": true,
+      "label": "\u8f93\u5165\u53d8\u91cf a",
+      "comment": ""
+    },
+    {
+      "type": "setvar",
+      "name": "b",
+      "expression": "8",
+      "id": "34a5ba31eae3448ea1d468832dccd76e",
+      "enabled": true,
+      "label": "\u8f93\u5165\u53d8\u91cf b",
+      "comment": ""
+    },
+    {
+      "type": "scriptblock",
+      "language": "JavaScript",
+      "code": "var sum = parseInt(a) * parseInt(b) + 1;\nreturn 'JS\u7ed3\u679c=' + sum + '\uff0c\u5e73\u65b9=' + (sum * sum);",
+      "inputVars": "a,b",
+      "outputVar": "jsResult",
+      "timeoutMs": 2000,
+      "id": "3e9a14df52ac4ca1810e3a73c6293818",
+      "enabled": true,
+      "label": "JavaScript \u811a\u672c\u5757\uff1a\u4e58\u6cd5+\u5b57\u7b26\u4e32\u62fc\u63a5",
+      "comment": ""
+    },
+    {
+      "type": "text",
+      "value": "{{jsResult}}",
+      "method": "Unicode",
+      "trimVariables": true,
+      "id": "421e2470616c47cca1dd5b5681e16aa8",
+      "enabled": true,
+      "label": "\u8f93\u51fa JS \u7ed3\u679c",
+      "comment": ""
+    },
+    {
+      "type": "key",
+      "key": "Enter",
+      "action": "Press",
+      "id": "c2dbcb0aa2b04ce4a56650a550ba48f2",
+      "enabled": true,
+      "label": "",
+      "comment": ""
+    },
+    {
+      "type": "scriptblock",
+      "language": "CSharp",
+      "code": "int x = int.Parse(a) - int.Parse(b);\nreturn $\"C#\u7ed3\u679c={x}\uff0c\u7edd\u5bf9\u503c={Math.Abs(x)}\";",
+      "inputVars": "a,b",
+      "outputVar": "csResult",
+      "timeoutMs": 3000,
+      "id": "da49739cfdb74bccbd7e09113de6310f",
+      "enabled": true,
+      "label": "C# \u811a\u672c\u5757\uff1a\u51cf\u6cd5+\u63d2\u503c\u5b57\u7b26\u4e32",
+      "comment": ""
+    },
+    {
+      "type": "text",
+      "value": "{{csResult}}",
+      "method": "Unicode",
+      "trimVariables": true,
+      "id": "8014e3eaa74d4a5ab74fbea2451a17ae",
+      "enabled": true,
+      "label": "\u8f93\u51fa C# \u7ed3\u679c",
+      "comment": ""
+    },
+    {
+      "type": "key",
+      "key": "Enter",
+      "action": "Press",
+      "id": "28209d6df6d345d3adf567f7b637247c",
+      "enabled": true,
+      "label": "",
+      "comment": ""
+    }
+  ]
+}

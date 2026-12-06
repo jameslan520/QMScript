@@ -1,0 +1,173 @@
+<Window x:Class="QMScript.App.HelpWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="QMScript 使用帮助" Height="680" Width="900" MinHeight="420" MinWidth="640"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <Window.Resources>
+        <Style TargetType="Paragraph" x:Key="H1">
+            <Setter Property="FontSize" Value="20"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="#FF1F4E79"/>
+            <Setter Property="Margin" Value="0,4,0,14"/>
+        </Style>
+        <Style TargetType="Paragraph" x:Key="H2">
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="#FF2E75B6"/>
+            <Setter Property="Margin" Value="0,14,0,6"/>
+            <Setter Property="KeepWithNext" Value="True"/>
+        </Style>
+        <Style TargetType="Paragraph" x:Key="H3">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="#FF2E75B6"/>
+            <Setter Property="Margin" Value="0,10,0,4"/>
+            <Setter Property="KeepWithNext" Value="True"/>
+        </Style>
+    </Window.Resources>
+    <DockPanel>
+        <Border DockPanel.Dock="Bottom" BorderBrush="#FFCCCCCC" BorderThickness="0,1,0,0" Padding="8,8">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Left" VerticalAlignment="Center" FontSize="12"
+                           Foreground="#FF666666"
+                           Text="所有脚本与设置均保存在本地，不联网。"/>
+                <Button Content="关闭" HorizontalAlignment="Right" MinWidth="80" Click="CloseButton_Click"/>
+            </DockPanel>
+        </Border>
+        <FlowDocumentScrollViewer x:Name="HelpViewer" VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled">
+            <FlowDocument FontFamily="Microsoft YaHei, Segoe UI" FontSize="13" LineHeight="1.55"
+                          PagePadding="24,18,24,24" ColumnGap="0">
+                <Paragraph Style="{StaticResource H1}">QMScript 自动化助手 · 使用帮助</Paragraph>
+                <Paragraph Foreground="#FF444444">
+                    QMScript 是一款 Windows 平台的宏 / 自动化工具：可录制键盘鼠标操作、可视化编辑脚本，并通过全局热键在当前活动窗口与光标位置回放，用于替代重复的录入与操作流程。
+                </Paragraph>
+
+                <Paragraph Style="{StaticResource H2}">一、快速上手</Paragraph>
+                <Paragraph Margin="0,0,0,4">1. 打开程序，点击左侧脚本名称切换到该脚本编辑；点击名称左侧的复选框勾选要运行的脚本（可勾选多个，按列表顺序依次执行）。</Paragraph>
+                <Paragraph Margin="0,0,0,4">2. 把光标放到目标程序的输入框。</Paragraph>
+                <Paragraph Margin="0,0,0,4">3. 按运行热键（默认 <Bold>Ctrl+Alt+Shift+S</Bold>）。</Paragraph>
+                <Paragraph Margin="0,0,0,4">4. 运行时右下角出现状态窗，显示脚本名、轮次、步数与用时，可随时点“停止运行”。</Paragraph>
+                <Paragraph Margin="0,0,0,4">5. 录制：按录制热键（默认 <Bold>Ctrl+Alt+Shift+R</Bold>）开始，在目标应用正常操作，再按一次结束，自动生成脚本。</Paragraph>
+                <Paragraph Margin="0,0,0,4">6. 托盘驻留：关闭主窗口（右上角 ×）只是收起到托盘，程序仍在运行且全局热键照常生效；双击托盘图标或右键“显示 / 隐藏窗口”可重新打开主窗口，录制/运行脚本时窗口也会自动收起。要彻底结束进程，请在托盘右键菜单点“退出”。</Paragraph>
+
+                <Paragraph Style="{StaticResource H2}">二、全局热键（可在“热键设置”页修改）</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>Ctrl+Alt+Shift+R</Bold> — 开始 / 停止录制</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>Ctrl+Alt+Shift+S</Bold> — 运行勾选的脚本</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>Ctrl+Alt+Shift+Q</Bold> — 紧急停止</Paragraph>
+                <Paragraph Foreground="#FF666666" Margin="0,4,0,0">
+                    在“热键设置”页可手工输入或点击“捕获”后按键；点“应用热键”生效。若提示冲突，换一组按键即可。
+                </Paragraph>
+
+                <Paragraph Style="{StaticResource H2}">三、脚本列表与管理</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>新建 / 删除 / 重命名 / 保存</Bold>：左侧列表上方的四个按钮。脚本自动保存到数据目录，绿色版为程序目录 Data 文件夹。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>勾选运行</Bold>：点击列表项左侧的<Bold>复选框</Bold>决定热键触发时执行哪些脚本（可多选）；一个都不勾选则回退运行当前编辑的脚本。<Bold>点击脚本名称</Bold>则是切换到该脚本进行编辑，不会改变勾选状态。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>运行次数</Bold>：工具栏输入框，默认 1；填 0 表示无限循环（引擎有安全上限）。</Paragraph>
+
+                <Paragraph Style="{StaticResource H2}">四、可视化编辑操作</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>添加命令</Bold>追加到列表末尾；<Bold>插入命令</Bold>插到选中命令之前；<Bold>删除命令</Bold>可批量删除。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>多选</Bold>：按住 Ctrl 逐个点击；按住 Shift 点最后一条可连续区间选择。选中后可批量复制、粘贴、上移、下移、降级、升级。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>拖拽移动</Bold>：按住命令拖到目标位置，落在目标项上半部插到其前、下半部插到其后；可拖入循环 / 判断的子级。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>双击命令名称</Bold>进入行内编辑，回车保存、Esc 取消；右侧属性面板修改参数后，可视化编辑树的标题与文本编辑 (JSON) 会自动同步并保存。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>Delete</Bold> 删除所选命令，<Bold>Esc</Bold> 取消选择。滚动条滑块可直接拖动，拖动滚动条不会误触发命令拖拽。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>文本编辑 (JSON)</Bold>页可直接改 JSON，点“应用文本”生效。</Paragraph>
+
+                <Paragraph Style="{StaticResource H2}">五、变量与表达式计算</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>变量引用</Bold>：<InlineUIContainer><TextBlock Text="{}{}{}{i}}" FontFamily="Consolas" Background="#FFF2F2F2"/></InlineUIContainer> 双大括号包围变量名，运行时替换为变量当前值；未定义变量按 0 处理。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>i</Bold> 是循环默认索引变量（从 0 开始），每轮自动更新。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>三种来源</Bold>：循环索引变量；“变量赋值”命令自定义；“变量递增 / 递减”命令修改。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>表达式</Bold>支持 + - * / %、括号与优先级、变量、负数小数，以及 abs / min / max / round / floor / ceil / sqrt / pow 函数。</Paragraph>
+                <Paragraph Margin="0,0,0,4" FontFamily="Consolas" Foreground="#FF1F4E79">示例：({{count}} + {{i}}) * {{step}} / 2  ·  abs(0 - {{n}})  ·  max({{a}}, {{b}})</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>表达式判断</Bold>：判断条件选 ExpressionTrue，表达式结果非 0 即成立，如 <InlineUIContainer><TextBlock Text="{}{}{}{count}} > 8" FontFamily="Consolas" Background="#FFF2F2F2"/></InlineUIContainer>。</Paragraph>
+                <Paragraph Foreground="#FF666666" Margin="0,4,0,0">
+                    表达式计算失败（除零、括号不匹配等）会写入状态栏提示，不中断整个脚本。
+                </Paragraph>
+
+                <Paragraph Style="{StaticResource H2}">六、字符串拼接与尾部空白清理</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>字符串拼接命令</Bold>：把字面文本与变量拼成一个字符串存入变量。属性 <Bold>Name</Bold> 是结果变量名，<Bold>Template</Bold> 是模板（字面文本与 <InlineUIContainer><TextBlock Text="{}{}{}{变量}}" FontFamily="Consolas" Background="#FFF2F2F2"/></InlineUIContainer> 任意混合），<Bold>TrimValues</Bold> 控制是否自动去掉变量值尾部空白。</Paragraph>
+                <Paragraph Margin="0,0,0,4" FontFamily="Consolas" Foreground="#FF1F4E79">模板示例：订单号 {{no}} 第 {{i}} 条 · 姓名：{{name}} · {{a}}-{{b}}-{{c}}</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>通过变量输出字符串</Bold>：拼接后的字符串存入变量后，在“文本”命令的 Value 里用 <InlineUIContainer><TextBlock Text="{}{}{}{变量名}}" FontFamily="Consolas" Background="#FFF2F2F2"/></InlineUIContainer> 引用即可录入，如 <InlineUIContainer><TextBlock Text="{}{}{}{line}}" FontFamily="Consolas" Background="#FFF2F2F2"/></InlineUIContainer>。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>尾部空白自动清理</Bold>：变量值常因数据来源带有尾部空格、制表符或换行，拼接进字符串会形成多余空白。默认 <Bold>TrimValues = True</Bold>，变量转字符串时自动 <Bold>TrimEnd</Bold>（只去尾部、不去字面文本中的空格）；如确需保留尾部空白，把该属性改为 False。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>文本命令同步生效</Bold>：“文本”命令新增 <Bold>TrimVariables</Bold> 属性（默认 True），录入时 <InlineUIContainer><TextBlock Text="{}{}{}{变量}}" FontFamily="Consolas" Background="#FFF2F2F2"/></InlineUIContainer> 展开同样自动去尾部空白。</Paragraph>
+
+                <Paragraph Style="{StaticResource H2}">七、脚本块（JavaScript / C#）</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>用途</Bold>：当内置表达式不够用时，用代码处理复杂数字运算与字符串。命令类型选“脚本块 (JS/C#)”，右侧属性面板下方出现代码编辑框；点编辑框上方的<Bold>“放大编辑”</Bold>按钮可在独立大窗口中编辑，窗口可自由拉伸，点“确定”写回脚本。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>属性</Bold>：<Bold>Language</Bold> 选 JavaScript 或 C#；<Bold>Code</Bold> 是代码正文（最后一行表达式或 return 的值作为结果）；<Bold>InputVars</Bold> 填要注入的变量名（逗号分隔，脚本内可按同名变量访问、均为字符串）；<Bold>OutputVar</Bold> 是结果写回的变量名；<Bold>TimeoutMs</Bold> 是超时毫秒。</Paragraph>
+                <Paragraph Margin="0,0,0,4" FontFamily="Consolas" Foreground="#FF1F4E79">JS：return parseInt(a) * parseInt(b) + 1;　·　C#：return int.Parse(a) * int.Parse(b) + 1;</Paragraph>
+                <Paragraph Margin="0,0,0,4" FontFamily="Consolas" Foreground="#FF1F4E79">JS：return name.trimEnd() + '-' + a.padStart(4, '0');　·　C#：return name.TrimEnd() + "-" + a.PadLeft(4, '0');</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>结果使用</Bold>：结果写入 OutputVar 后，用“文本”命令的 <InlineUIContainer><TextBlock Text="{}{}{}{结果变量}}" FontFamily="Consolas" Background="#FFF2F2F2"/></InlineUIContainer> 引用即可录入。</Paragraph>
+
+                <Paragraph Style="{StaticResource H3}">常用 JavaScript 语法（Jint 沙箱）</Paragraph>
+                <Paragraph Margin="0,0,0,4">代码被包在函数体内执行：用 <Bold>return</Bold> 返回结果；无 return 时取最后一条表达式的值。InputVars 中声明的变量按同名<Bold>字符串</Bold>注入；代码原样传入，不会替换 {{变量名}} 写法。</Paragraph>
+                <Paragraph FontFamily="Consolas" FontSize="12" Background="#FFF7F7F7" Margin="0,2,0,4">
+                    <Run>数字转换：return parseInt(a) + parseFloat(b) * 2;</Run><LineBreak/>
+                    <Run>数学函数：return Math.round(Math.sqrt(parseInt(n)) * 100) / 100;</Run><LineBreak/>
+                    <Run>字符串处理：return name.trim() + "-" + a.padStart(4, "0");</Run><LineBreak/>
+                    <Run>条件三元：return parseInt(score) &gt;= 60 ? "及格" : "不及格";</Run><LineBreak/>
+                    <Run>循环求和：var s = 0; for (var i = 1; i &lt;= 10; i++) { s += i; } return s;</Run><LineBreak/>
+                    <Run>数组拆分：var arr = text.split(","); return arr.length + "-" + arr[0];</Run><LineBreak/>
+                    <Run>正则清洗：return text.replace(/[0-9]/g, "").toUpperCase();</Run>
+                </Paragraph>
+                <Paragraph Foreground="#FF666666" Margin="0,0,0,4" FontSize="12">
+                    提示：a + b 会变成字符串拼接，先 parseInt / parseFloat 再计算。可用标准 ES 内置对象（Math、JSON、RegExp、Array 等），不开放文件与系统 API。
+                </Paragraph>
+
+                <Paragraph Style="{StaticResource H3}">常用 C# 语法（独立进程）</Paragraph>
+                <Paragraph Margin="0,0,0,4">代码被包进静态方法的<Bold>方法体</Bold>执行，已自动 using System、System.Linq、System.Text、System.Collections.Generic；不要写 using、namespace、class 声明。InputVars 中声明的变量是 string 局部变量。</Paragraph>
+                <Paragraph FontFamily="Consolas" FontSize="12" Background="#FFF7F7F7" Margin="0,2,0,4">
+                    <Run>数字转换：return int.Parse(a) + double.Parse(b) * 2;</Run><LineBreak/>
+                    <Run>数学函数：return Math.Round(double.Parse(n) * 1.5, 2);</Run><LineBreak/>
+                    <Run>字符串处理：return name.TrimEnd() + "-" + a.PadLeft(4, '0');</Run><LineBreak/>
+                    <Run>条件三元：return int.Parse(score) &gt;= 60 ? "及格" : "不及格";</Run><LineBreak/>
+                    <Run>循环求和：int s = 0; for (int i = 1; i &lt;= 10; i++) { s += i; } return s;</Run><LineBreak/>
+                    <Run>LINQ：return string.Join(",", text.Split(',').Reverse());</Run><LineBreak/>
+                    <Run>替换截取：return text.Replace(" ", "").Substring(0, Math.Min(5, text.Length));</Run><LineBreak/>
+                    <Run>当前时间：return DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");</Run>
+                </Paragraph>
+                <Paragraph Foreground="#FF666666" Margin="0,0,0,4" FontSize="12">
+                    提示：C# 没有 JS 的 parseInt / padStart 等方法，改用 int.Parse / PadLeft 等 .NET API；编译错误会显示在状态栏。
+                </Paragraph>
+
+                <Paragraph Style="{StaticResource H3}">完整示例</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>示例 1 · 生成补零编号</Bold>：Language = JavaScript，InputVars = <Run FontFamily="Consolas" Background="#FFF2F2F2">no,name</Run>，OutputVar = <Run FontFamily="Consolas" Background="#FFF2F2F2">result</Run>，Code：</Paragraph>
+                <Paragraph FontFamily="Consolas" FontSize="12" Background="#FFF7F7F7" Margin="0,2,0,4">
+                    <Run>var id = String(no).trim().padStart(5, "0");</Run><LineBreak/>
+                    <Run>return "订单" + id + "-" + name.trim();</Run>
+                </Paragraph>
+                <Paragraph Margin="0,0,0,4">no = "7  "、name = "张三  " 时结果为 <Run FontFamily="Consolas" Background="#FFF2F2F2">订单00007-张三</Run>，再用“文本”命令写 {{result}} 即可录入。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>示例 2 · 数值计算后回写</Bold>：Language = CSharp，InputVars = <Run FontFamily="Consolas" Background="#FFF2F2F2">a,b</Run>，OutputVar = <Run FontFamily="Consolas" Background="#FFF2F2F2">total</Run>，Code：</Paragraph>
+                <Paragraph FontFamily="Consolas" FontSize="12" Background="#FFF7F7F7" Margin="0,2,0,4">
+                    <Run>int x = int.Parse(a), y = int.Parse(b);</Run><LineBreak/>
+                    <Run>return x * y + Math.Max(x, y);</Run>
+                </Paragraph>
+                <Paragraph Margin="0,0,0,4">a = 3、b = 5 时结果为 20，在“文本”命令写 {{total}} 即可输出。</Paragraph>
+
+                <Paragraph Style="{StaticResource H3}">常见错误与限制</Paragraph>
+                <Paragraph Margin="0,0,0,2">• 输入变量都是字符串：JS 里 a + b 是拼接，C# 里直接相加会编译失败，必须先 Parse / parseInt。</Paragraph>
+                <Paragraph Margin="0,0,0,2">• 代码块里写 {{变量名}} 不会被替换；要取变量请用 InputVars 注入的同名变量。</Paragraph>
+                <Paragraph Margin="0,0,0,2">• C# 只能写方法体语句；代码里出现 “return” 字样但没有真正的 return 语句时，程序会自动补 return null; 可能导致编译错误，建议始终写 return。</Paragraph>
+                <Paragraph Margin="0,0,0,2">• JS 有 20 万语句上限与超时；C# 超时会强制结束独立进程；异常只写入状态栏，不中断整个脚本。</Paragraph>
+                <Paragraph Margin="0,4,0,4">• 选中脚本块命令后点代码框上方的“放大编辑”，可在大窗口中编写多行代码；窗口顶部的<Bold>“插入常用模板”</Bold>下拉框会按当前语言列出 return 表达式、数字转换、字符串处理、条件三元、循环、JSON / LINQ、正则 / 时间、try-catch 等片段，选中即插入光标位置，插入后可继续修改。</Paragraph>
+
+                <Paragraph Margin="0,0,0,4"><Bold>安全机制</Bold>：JavaScript 走沙箱，不暴露文件与系统 API，并有语句数上限与超时防死循环；C# 脚本在独立进程执行，可强制终止死循环。脚本块异常写入状态栏，不中断整个脚本。</Paragraph>
+                <Paragraph Foreground="#FFC00000" Margin="0,4,0,0"><Bold>注意</Bold>：C# 脚本能力完整（可访问 .NET 库），请只运行你自己编写、可信任的代码；JavaScript 沙箱更安全，优先选用。</Paragraph>
+
+                <Paragraph Style="{StaticResource H2}">八、命令类型参考</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>键盘</Bold>：按键（含按下/抬起）、组合键、文本录入（Unicode / 扫描码 / 剪贴板）。属性里可点“捕获按键 / 捕获组合键”直接按键录入。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>鼠标</Bold>：绝对 / 相对移动、左右中键单击、双击、滚轮。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>控制</Bold>：延时、循环（次数 + 索引变量）、判断、跳转 / 标签、停止。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>变量</Bold>：变量赋值、变量递增、变量递减、字符串拼接、脚本块（JavaScript / C#）。</Paragraph>
+
+                <Paragraph Style="{StaticResource H2}">九、绿色便携版与运行时</Paragraph>
+                <Paragraph Margin="0,0,0,4">根目录的 <Bold>QMScript.exe</Bold> 是启动器（不依赖 .NET），双击后先检测系统是否安装 .NET 10 桌面运行时，已安装则直接启动 App\QMScript.App.exe；未安装则提示并可自动打开 RuntimeSetup 目录的运行时安装包。主程序不含运行时，需先安装运行时才能运行。</Paragraph>
+                <Paragraph Margin="0,0,0,4">存在 <Bold>portable</Bold> 标记时，脚本与设置保存在根目录的 Data 文件夹，整个文件夹复制到其他 Win10/11 x64 电脑即可使用；删除标记则改为写入系统 AppData。</Paragraph>
+
+                <Paragraph Style="{StaticResource H2}">十、权限与常见问题</Paragraph>
+                <Paragraph Margin="0,0,0,4">• 若目标程序以管理员权限运行，本程序也需“以管理员身份运行”，否则键盘鼠标注入无效。</Paragraph>
+                <Paragraph Margin="0,0,0,4">• 热键无反应：检查“热键设置”页是否提示冲突，换一组按键后点“应用热键”。</Paragraph>
+                <Paragraph Margin="0,0,0,4">• 首次运行被安全软件拦截：本程序使用全局钩子与 SendInput，属自动化工具常见行为，请按需放行。</Paragraph>
+                <Paragraph Margin="0,0,0,4">• 录制与脚本全程本地保存，请勿用于采集密码等敏感输入。</Paragraph>
+            </FlowDocument>
+        </FlowDocumentScrollViewer>
+    </DockPanel>
+</Window>
