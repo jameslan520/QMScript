@@ -54,7 +54,7 @@ publish/green/
 ├── App/
 │   └── QMScript.App.exe         框架依赖单文件主程序
 ├── Data/Scripts/                示例脚本
-├── RuntimeSetup/                .NET 10 桌面运行时安装包
+├── RuntimeSetup/                可选：本地测试用的运行时安装包（不进入仓库与 GitHub Release）
 ├── portable                     便携模式标记（程序实际检测此文件）
 ├── portable.txt                 随包保留的标记文件
 └── 使用说明.txt
@@ -73,9 +73,10 @@ dotnet publish src/QMScript.App/QMScript.App.csproj \
 dotnet publish src/QMScript.Launcher/QMScript.Launcher.csproj \
   -c Release -o publish/green
 
-# 3. 复制 portable 标记、Data/Scripts 示例、RuntimeSetup 安装包与使用说明
+# 3. 复制 portable 标记、Data/Scripts 示例与使用说明
+#    （GitHub Release 资产不复制 RuntimeSetup）
 # 4. 删除 App 目录下的 .pdb
-# 5. 打包
+# 5. 打包；发布到 GitHub 时可改用不含 RuntimeSetup 的目录
 Compress-Archive -Path publish\green\* -DestinationPath dist\QMScript_绿色版_win-x64.zip -Force
 ```
 
@@ -84,7 +85,7 @@ Compress-Archive -Path publish\green\* -DestinationPath dist\QMScript_绿色版_
 - 框架依赖发布不支持单文件压缩，不要添加压缩相关参数。
 - 发布前需确保没有正在运行的 `QMScript.App.exe` 占用目标文件。
 - `App/QMScript.App.exe` 同时充当 C# 脚本 worker：以 `--script-worker` 启动时不创建 WPF 窗口，直接从 stdin 读取 JSON 请求并向 stdout 写回 JSON 响应。
-- 运行时安装包文件名匹配 `RuntimeSetup/windowsdesktop-runtime-10.*-win-x64.exe`。
+- 启动器会先查找 `RuntimeSetup/windowsdesktop-runtime-10.*-win-x64.exe`；若不存在，则显示“打开运行时下载页面”按钮并跳转到微软官网。GitHub Release 发布的压缩包不包含 `RuntimeSetup` 目录。
 
 ## 5. 运行生命周期
 

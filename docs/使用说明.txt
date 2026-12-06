@@ -5,11 +5,10 @@ QMScript 自动化助手 - 绿色版
 双击根目录的 QMScript.exe 启动（这是启动器，体积仅 11KB，不依赖 .NET）。
 - 启动器会先检测系统是否安装了 .NET 10 桌面运行时（Microsoft.WindowsDesktop.App 10.x）：
     · 已安装：直接启动 App\QMScript.App.exe，无额外提示。
-    · 未安装：弹出提示窗口，点“安装 .NET 10 运行时”会自动以管理员权限打开
-      RuntimeSetup\windowsdesktop-runtime-10.0.15-win-x64.exe 的安装界面；
-      按提示安装完成后，重新双击 QMScript.exe 即可。
-- 主程序与 .NET 运行时分离：App\QMScript.App.exe（25MB）不含运行时，运行时由 RuntimeSetup 目录的安装包单独提供。
-- 目标电脑若已装 .NET 10 桌面运行时，可直接运行 App\QMScript.App.exe；否则请务必从 QMScript.exe 启动。
+    · 未安装：弹出提示窗口，点“打开运行时下载页面”会打开微软官网；请下载安装
+      .NET 10 Desktop Runtime (x64)，安装完成后重新双击 QMScript.exe 即可。
+- 主程序与 .NET 运行时分离：App\QMScript.App.exe（25MB）不含运行时，本发布包也不包含 .NET 运行时安装包。
+- 目标电脑若已装 .NET 10 桌面运行时，可直接运行 App\QMScript.App.exe；否则请先安装运行时。
 
 【绿色/便携特性】
 - 程序目录下存在 portable 标记文件时，脚本与设置保存在本目录的 Data 文件夹：

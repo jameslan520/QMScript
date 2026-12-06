@@ -151,10 +151,11 @@ namespace QMScript.Launcher
             };
             Controls.Add(tip);
 
+            string installer = RuntimeDetector.FindInstaller();
             var install = new Button
             {
                 Left = 24, Top = 170, Width = 210, Height = 38,
-                Text = "安装 .NET 10 运行时",
+                Text = installer == null ? "打开运行时下载页面" : "安装 .NET 10 运行时",
                 Font = new System.Drawing.Font("Microsoft YaHei", 10f)
             };
             install.Click += Install_Click;
@@ -172,7 +173,9 @@ namespace QMScript.Launcher
             var note = new Label
             {
                 Left = 24, Top = 222, Width = 456, Height = 22,
-                Text = "安装包位置：" + (RuntimeDetector.FindInstaller() ?? "未找到 RuntimeSetup 目录下的安装包"),
+                Text = installer == null
+                    ? "当前发布包不含运行时安装包，请从微软官网下载并安装 .NET 10 Desktop Runtime (x64)。"
+                    : "安装包位置：" + installer,
                 ForeColor = System.Drawing.Color.DimGray,
                 Font = new System.Drawing.Font("Microsoft YaHei", 8f)
             };
@@ -184,8 +187,20 @@ namespace QMScript.Launcher
             string installer = RuntimeDetector.FindInstaller();
             if (installer == null)
             {
-                MessageBox.Show("未找到运行时安装包：RuntimeSetup\\windowsdesktop-runtime-10.*-win-x64.exe",
-                    "QMScript", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                try
+                {
+                    Process.Start(new ProcessStartInfo("https://dotnet.microsoft.com/download/dotnet/10.0")
+                    {
+                        UseShellExecute = true
+                    });
+                    MessageBox.Show("已打开 .NET 10 下载页面。请下载并安装 Desktop Runtime (x64)，安装完成后重新双击 QMScript.exe。",
+                        "QMScript", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("打开下载页面失败：" + ex.Message + "\r\n请手动访问 https://dotnet.microsoft.com/download/dotnet/10.0",
+                        "QMScript", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
                 return;
             }
 
