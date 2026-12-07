@@ -55,8 +55,9 @@
                 <Paragraph Margin="0,0,0,4"><Bold>Ctrl+Alt+Shift+R</Bold> — 开始 / 停止录制</Paragraph>
                 <Paragraph Margin="0,0,0,4"><Bold>Ctrl+Alt+Shift+S</Bold> — 运行勾选的脚本</Paragraph>
                 <Paragraph Margin="0,0,0,4"><Bold>Ctrl+Alt+Shift+Q</Bold> — 紧急停止</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>Ctrl+Alt+Shift+M</Bold> — 鼠标测距取点（打开“工具 → 鼠标测距”后，第一次记录起点、第二次记录终点）</Paragraph>
                 <Paragraph Foreground="#FF666666" Margin="0,4,0,0">
-                    在“热键设置”页可手工输入或点击“捕获”后按键；点“应用热键”生效。若提示冲突，换一组按键即可。
+                    录制 / 运行 / 停止三个热键可在“热键设置”页修改并点“应用热键”生效；测距取点热键固定为 Ctrl+Alt+Shift+M。若提示冲突，换一组按键即可。
                 </Paragraph>
 
                 <Paragraph Style="{StaticResource H2}">三、脚本列表与管理</Paragraph>
@@ -152,11 +153,69 @@
                 <Paragraph Margin="0,0,0,4"><Bold>安全机制</Bold>：JavaScript 走沙箱，不暴露文件与系统 API，并有语句数上限与超时防死循环；C# 脚本在独立进程执行，可强制终止死循环。脚本块异常写入状态栏，不中断整个脚本。</Paragraph>
                 <Paragraph Foreground="#FFC00000" Margin="0,4,0,0"><Bold>注意</Bold>：C# 脚本能力完整（可访问 .NET 库），请只运行你自己编写、可信任的代码；JavaScript 沙箱更安全，优先选用。</Paragraph>
 
-                <Paragraph Style="{StaticResource H2}">八、命令类型参考</Paragraph>
-                <Paragraph Margin="0,0,0,4"><Bold>键盘</Bold>：按键（含按下/抬起）、组合键、文本录入（Unicode / 扫描码 / 剪贴板）。属性里可点“捕获按键 / 捕获组合键”直接按键录入。</Paragraph>
-                <Paragraph Margin="0,0,0,4"><Bold>鼠标</Bold>：绝对 / 相对移动、左右中键单击、双击、滚轮。</Paragraph>
-                <Paragraph Margin="0,0,0,4"><Bold>控制</Bold>：延时、循环（次数 + 索引变量）、判断、跳转 / 标签、停止。</Paragraph>
-                <Paragraph Margin="0,0,0,4"><Bold>变量</Bold>：变量赋值、变量递增、变量递减、字符串拼接、脚本块（JavaScript / C#）。</Paragraph>
+                <Paragraph Style="{StaticResource H2}">八、命令属性参考</Paragraph>
+                <Paragraph Margin="0,0,0,4">在可视化编辑树中选中命令后，右侧属性面板会列出该命令的属性；点选任一属性，属性面板底部会显示它的具体作用。下面按命令类型逐项说明。</Paragraph>
+
+                <Paragraph Style="{StaticResource H3}">所有命令的通用属性</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>Id</Bold>：命令唯一标识，程序自动生成，一般不用改。<Bold>Enabled</Bold>：是否启用；设为 False 时运行时跳过该命令。<Bold>Label</Bold>：命令显示名称，显示在编辑树中，也会写入运行日志；留空则显示命令类型描述。<Bold>Comment</Bold>：备注说明，仅作记录，不影响运行。</Paragraph>
+
+                <Paragraph Style="{StaticResource H3}">键盘类命令</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>按键</Bold> — <Bold>Key</Bold>：要发送的按键，可从下拉列表选择常用键（Enter、Tab、Esc、方向键、F1-F12、字母数字、常见符号），也可点“捕获按键”直接按键录入。<Bold>Action</Bold>：Press 按下并抬起一次；Down 只按下；Up 只抬起。Down + Up 配合可实现“按住再松开”。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>组合键</Bold> — <Bold>Keys</Bold>：组合键的按键列表，如 Ctrl、A；修饰键放前面、主键放最后。运行时依次按下修饰键和主键，再逆序抬起。可点“捕获组合键”录入。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>文本</Bold> — <Bold>Value</Bold>：要录入的文本，支持 <InlineUIContainer><TextBlock Text="{}{}{}{变量}}" FontFamily="Consolas" Background="#FFF2F2F2"/></InlineUIContainer> 展开为变量当前值，换行会转成回车。<Bold>Method</Bold>：文本注入方式，当前版本统一按 Unicode 注入，该属性保留用于兼容旧脚本。<Bold>TrimVariables</Bold>：展开变量时是否自动去掉尾部空白，默认 True。</Paragraph>
+
+                <Paragraph Style="{StaticResource H3}">鼠标类命令</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>Action</Bold> 决定动作类型：<Bold>Move</Bold> 移动到绝对坐标 X/Y；<Bold>MoveRelative</Bold> 在当前光标位置上按 OffsetX/OffsetY 相对移动；<Bold>LeftClick / RightClick / MiddleClick / DoubleClick</Bold> 单击或双击；<Bold>WheelUp / WheelDown</Bold> 滚轮上下滚动。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>X / Y</Bold>：绝对坐标（屏幕像素，左上角为 0），仅供 Move 与点击命令使用。点击命令中 X 与 Y 都为 0 时，表示在“当前光标位置”直接点击。<Bold>OffsetX / OffsetY</Bold>：相对移动的横/纵偏移像素，正数分别向右、向下，负数向左、向上，仅供 MoveRelative 使用。<Bold>WheelAmount</Bold>：滚轮格数（1 格 = 120 单位），仅供滚轮命令使用。</Paragraph>
+
+                <Paragraph Style="{StaticResource H3}">鼠标相对移动（无需先指定绝对坐标）</Paragraph>
+                <Paragraph Margin="0,0,0,4">1. 添加一条“鼠标”命令，把 <Bold>Action</Bold> 设为 <Bold>MoveRelative</Bold>。</Paragraph>
+                <Paragraph Margin="0,0,0,4">2. 只填 <Bold>OffsetX / OffsetY</Bold>，例如 50、30 表示从当前光标位置向右 50 像素、向下 30 像素；填 -50、-30 则反向。<Bold>X / Y 留 0 即可，相对移动不会读取它们</Bold>。</Paragraph>
+                <Paragraph Margin="0,0,0,4">3. 若移动后要点击，再添加一条“鼠标”命令，<Bold>Action</Bold> 选 LeftClick，并把 X / Y 都保持为 0，即可在移动后的当前位置点击。</Paragraph>
+                <Paragraph Margin="0,0,0,4">4. 多条 MoveRelative 会依次以前一条结束后的位置为基准，可组合出“右移 30 → 下移 20 → 点击”这类流程。这种方式完全不需要知道目标控件的屏幕绝对坐标，窗口位置变化后也能照常运行。</Paragraph>
+                <Paragraph Foreground="#FF666666" Margin="0,4,0,4" FontSize="12">提示：相对移动通过 Windows 注入鼠标位移实现；若实际像素距离与填写值不一致，可在 Windows 鼠标设置中关闭“提高指针精确度”。</Paragraph>
+
+                <Paragraph Style="{StaticResource H3}">移到焦点（移动到焦点元素中心）</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>用途</Bold>：在命令类型下拉框选“移到焦点”。运行时通过 Windows UI Automation 找到当前键盘焦点所在元素（例如表格中被选中的单元格、输入框），把鼠标移动到该元素的中心，随后可紧跟“鼠标 → 左键单击”完成定位操作。无需事先知道目标控件的屏幕绝对坐标。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>Mode</Bold>：Center 取焦点元素矩形中心（默认）；ClickablePoint 取该元素的可点击位置。<Bold>OffsetX / OffsetY</Bold>：定位后的微调像素偏移，通常填 0。<Bold>TimeoutMs</Bold>：等待有效焦点位置的超时毫秒，默认 1000；取不到时跳过该命令并在状态栏提示。</Paragraph>
+                <Paragraph Foreground="#FF666666" Margin="0,4,0,4" FontSize="12">说明：焦点元素矩形为空时会自动向上查找最近的可见祖先元素；若目标程序未向系统暴露焦点信息，定位可能失败，此时可改用“鼠标测距”手动取点。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>电子表格（WPS 表格 / Excel）特别说明</Bold>：表格单元格是自绘的，系统辅助接口只能看到整个表格视图，直接取中心会严重偏离选中的单元格。本工具会自动识别前台的 WPS/Excel，通过其自动化接口读取当前选中单元格（ActiveCell）的精确屏幕中心，再移动鼠标。因此只需先用键盘或鼠标选中目标单元格，再运行“移到焦点”即可准确定位；该方式无需安装 Office，WPS 绿色版同样支持。</Paragraph>
+
+                <Paragraph Style="{StaticResource H3}">鼠标测距工具（菜单“工具 → 鼠标测距”）</Paragraph>
+                <Paragraph Margin="0,0,0,4">窗口实时显示当前光标坐标。按全局热键 <Bold>Ctrl+Alt+Shift+M</Bold> 取点：第一次记录起点，第二次记录终点，第三次重新开始。窗口显示 ΔX、ΔY 与直线距离；点“复制偏移量”可复制结果，点“插入相对移动命令”可直接把测得的偏移插入当前脚本。</Paragraph>
+
+                <Paragraph Style="{StaticResource H3}">控制类命令</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>延时</Bold> — <Bold>Ms</Bold>：暂停的毫秒数，例如 500 表示等待半秒。<Bold>MsExpression</Bold>：延时毫秒表达式，支持 <InlineUIContainer><TextBlock Text="{}{}{}{wait} * 100" FontFamily="Consolas" Background="#FFF2F2F2"/></InlineUIContainer> 这类变量写法；填写后优先按表达式结果延时，表达式计算失败时回退到 Ms。二者都为空/0 表示不等待。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>循环</Bold> — <Bold>Count</Bold>：循环次数，填 0 或负数按 100000 次安全上限处理；<Bold>IndexVar</Bold>：每轮索引变量名（默认 i，从 0 开始，可用 <InlineUIContainer><TextBlock Text="{}{}{}{i}}" FontFamily="Consolas" Background="#FFF2F2F2"/></InlineUIContainer> 引用）；<Bold>WaitMs</Bold>：每轮执行完毕后等待的毫秒数，0 表示不等待；<Bold>Body</Bold>：循环体命令列表，可继续嵌套循环与判断。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>判断</Bold> — <Bold>Condition</Bold> 展开为四个子属性：<Bold>Kind</Bold> 选判断类型（Always 始终成立、WindowTitleContains 前台窗口标题包含关键词、ForegroundProcessContains 前台进程名包含关键词、VariableEquals 变量相等、VariableGreaterThan 变量大于、ExpressionTrue 表达式非 0、ClipboardContains 剪贴板包含关键词）；<Bold>Value</Bold> 填包含判断的关键词或 ExpressionTrue 的表达式；<Bold>VarName</Bold> 填变量判断的变量名；<Bold>Expected</Bold> 填比较目标值。<Bold>Then</Bold> 是成立时执行的命令列表，<Bold>Else</Bold> 是不成立时执行的命令列表。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>跳转到</Bold> — <Bold>TargetLabel</Bold>：目标标签名称，必须与某个“标签”命令的 Name 完全一致。<Bold>标签</Bold> — <Bold>Name</Bold>：标签名称，同一脚本内不要重名。<Bold>停止</Bold>：无属性，执行到此处立即终止当前脚本。</Paragraph>
+
+                <Paragraph Style="{StaticResource H3}">变量与代码类命令</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>变量赋值</Bold> — <Bold>Name</Bold>：要赋值的变量名；<Bold>Expression</Bold>：计算表达式，结果存入该变量，例如 <InlineUIContainer><TextBlock Text="{}{}{}{i}} + 1" FontFamily="Consolas" Background="#FFF2F2F2"/></InlineUIContainer>。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>变量递增 / 变量递减</Bold> — <Bold>Name</Bold>：变量名；<Bold>Step</Bold>：步长，支持数字或表达式（默认 1），递增即 Name += Step，递减即 Name -= Step。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>字符串拼接</Bold> — <Bold>Name</Bold>：结果变量名；<Bold>Template</Bold>：字面文本与 <InlineUIContainer><TextBlock Text="{}{}{}{变量}}" FontFamily="Consolas" Background="#FFF2F2F2"/></InlineUIContainer> 任意混合的模板；<Bold>TrimValues</Bold>：是否去掉变量值尾部空白，默认 True。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>脚本块</Bold> — <Bold>Language</Bold>：JavaScript 或 C#；<Bold>Code</Bold>：代码正文；<Bold>InputVars</Bold>：逗号分隔的注入变量名（均为字符串）；<Bold>OutputVar</Bold>：结果写回的变量名；<Bold>TimeoutMs</Bold>：超时毫秒。详见第七章。</Paragraph>
+
+                <Paragraph Style="{StaticResource H3}">结构化变量：列表 / 数组 / 字典</Paragraph>
+                <Paragraph Margin="0,0,0,4">列表、二维数组、字典以 JSON 文本形式存入普通变量，完全兼容原有的 <InlineUIContainer><TextBlock Text="{}{}{}{变量}}" FontFamily="Consolas" Background="#FFF2F2F2"/></InlineUIContainer> 引用方式。新增<Bold>路径语法</Bold>可从结构化变量中提取元素：<InlineUIContainer><TextBlock Text="{}{}{}{list[0]}}" FontFamily="Consolas" Background="#FFF2F2F2"/></InlineUIContainer> 取列表第 1 项（索引从 0 开始）、<InlineUIContainer><TextBlock Text="{}{}{}{rows[1][2]}}" FontFamily="Consolas" Background="#FFF2F2F2"/></InlineUIContainer> 取二维数组第 2 行第 3 列、<InlineUIContainer><TextBlock Text="{}{}{}{dict.name}}" FontFamily="Consolas" Background="#FFF2F2F2"/></InlineUIContainer> 或 <InlineUIContainer><TextBlock Text="{}{}{}{rows[0].列名}}" FontFamily="Consolas" Background="#FFF2F2F2"/></InlineUIContainer> 取字典字段。路径同样可用于表达式（如 <InlineUIContainer><TextBlock Text="{}{}{}{list[1]} + 1" FontFamily="Consolas" Background="#FFF2F2F2"/></InlineUIContainer>）和文本命令。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>构建列表</Bold> — <Bold>Name</Bold>：结果变量名；<Bold>Source</Bold>：分隔文本（支持变量展开），<Bold>Lines</Bold>：逐行数据源（Source 为空时用）；<Bold>Separator</Bold>：分隔符（逗号、<InlineUIContainer><TextBlock Text="\t" FontFamily="Consolas"/></InlineUIContainer> 表示 Tab，留空按行拆分）；<Bold>TrimItems</Bold>/<Bold>SkipEmpty</Bold>：去空白、跳过空项；<Bold>ElementType</Bold>：String 文本或 Number 数字。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>读取文本</Bold> — <Bold>FilePath</Bold>：文本文件完整路径（支持变量）；<Bold>OutputVar</Bold>：结果列表变量名；<Bold>MaxLines</Bold>：最多行数（0 全部）；<Bold>SkipEmptyLines</Bold>/<Bold>TrimLines</Bold>：跳过空行、去首尾空白。读取后用 <InlineUIContainer><TextBlock Text="{}{}{}{变量名[行号-1]}}" FontFamily="Consolas" Background="#FFF2F2F2"/></InlineUIContainer> 取某一行。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>读取CSV</Bold> — <Bold>FilePath</Bold>：CSV 文件路径；<Bold>OutputVar</Bold>：结果变量名；<Bold>Delimiter</Bold>：字段分隔符（默认逗号）；<Bold>OutputKind</Bold>：Array2D 二维数组（用 <InlineUIContainer><TextBlock Text="{}{}{}{rows[行][列]}}" FontFamily="Consolas" Background="#FFF2F2F2"/></InlineUIContainer>）或 ListOfDict 字典列表（用 <InlineUIContainer><TextBlock Text="{}{}{}{rows[0].列名}}" FontFamily="Consolas" Background="#FFF2F2F2"/></InlineUIContainer>）；<Bold>HasHeader</Bold>：首行是否为表头；<Bold>MaxRows</Bold>：最多数据行（0 全部）。支持引号包裹字段与双引号转义。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>提取元素</Bold> — <Bold>SourceVar</Bold>：来源结构化变量名；<Bold>Path</Bold>：路径（如 0、1,2、name、[0].name，留空取整条）；<Bold>OutputVar</Bold>：结果变量名；<Bold>DefaultValue</Bold>：找不到时的默认值；<Bold>NormalizeNumber</Bold>：是否把 1.0 规范化为 1。</Paragraph>
+
+                <Paragraph Style="{StaticResource H3}">大小写转换</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>大小写转换</Bold> — 把文本转为大写 / 小写 / 首字母大写（Title）。<Bold>Mode</Bold>：Upper / Lower / Title；<Bold>Source</Bold>：Clipboard 读取剪贴板（配合前面的“组合键 Ctrl+A、Ctrl+C”即可转换目标程序中选中的文字）、Variable 读取变量、Literal 使用字面文本；<Bold>PasteBack</Bold>：Source=Clipboard 时转换后自动按 Ctrl+V 粘贴回目标程序（替换选中文字）；<Bold>KeepClipboard</Bold>：是否保留剪贴板原文；<Bold>OutputVar</Bold>：转换结果存入的变量名。</Paragraph>
+
+                <Paragraph Style="{StaticResource H3}">窗口句柄工具与窗口操作</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>获取窗口句柄</Bold>（菜单“工具 → 获取窗口句柄”）：列出所有可见窗口及其句柄（十进制 / 十六进制）、进程、标题。可点“拾取鼠标下的窗口”后把鼠标移到目标窗口上拾取，或“拾取前台窗口”。选中后可复制句柄，或直接“插入窗口操作命令”到当前脚本。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>窗口操作</Bold> — <Bold>Action</Bold>：Activate 激活、Close 关闭、Minimize 最小化、Maximize 最大化、Restore 还原、Move 移动、Resize 调整大小、MoveResize 移动并调整、Hide 隐藏、Show 显示；<Bold>TargetKind</Bold>：Foreground 前台窗口、Handle 句柄、TitleContains 标题包含、ProcessContains 进程名包含；<Bold>Handle</Bold>：句柄值（十进制或 0x 十六进制，支持变量）；<Bold>Keyword</Bold>：标题/进程关键词；<Bold>X/Y/Width/Height</Bold>：移动与调整大小的坐标和尺寸；<Bold>ContinueOnError</Bold>：找不到窗口时是否只记日志不中断。</Paragraph>
+
+                <Paragraph Style="{StaticResource H3}">生成序列数值</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>生成序列</Bold> 一次性生成一串按规律递增/递减的数值，存入列表变量，再用“提取元素”命令逐项引用（即双大括号包裹变量名加方括号索引的写法）。<Bold>Base</Bold>：Decimal 十进制 / Octal 八进制 / Hexadecimal 十六进制；<Bold>Start</Bold>：起始数值（十进制整数，支持变量与表达式）；<Bold>Step</Bold>：步长/间隔（可为负数）；<Bold>EndMode</Bold>：ByCount 按数量、ByEnd 按结束值；<Bold>Count</Bold>：ByCount 时的生成个数；<Bold>EndValue</Bold>：ByEnd 时的结束值（生成到不超过该值为止）；<Bold>Prefix/Suffix</Bold>：每个数值的前缀与后缀字符（如 NO.、号、0x）；<Bold>UppercaseHex</Bold>：十六进制是否大写；<Bold>OutputVar</Bold>：结果列表变量名。</Paragraph>
+                <Paragraph Margin="0,0,0,4" Foreground="#FF666666" FontSize="12">示例：Start=1、Step=1、Count=10、Prefix=NO. → NO.1 … NO.10；Base=Octal、Start=10、Step=2、Count=5 → 12o 14o 16o 20o 22o；Base=Hexadecimal、Start=10、Step=16、EndValue=80、Prefix=0x → 0xA 0x1A 0x2A 0x3A 0x4A。注意 Start/Step/EndValue 均按十进制解析，仅输出时按所选进制格式化。</Paragraph>
+
+                <Paragraph Style="{StaticResource H3}">脚本复制 / 粘贴、恢复默认设置</Paragraph>
+                <Paragraph Margin="0,0,0,4">脚本列表上方的 <Bold>复制脚本</Bold> 把当前脚本的 JSON 复制到剪贴板，<Bold>粘贴脚本</Bold> 从剪贴板导入为新脚本（自动避免重名）。菜单 <Bold>帮助 → 恢复默认设置</Bold> 可一键恢复默认全局热键、重新生成内置示例脚本、恢复内置“使用说明.txt”；你自建的脚本不会被删除。</Paragraph>
 
                 <Paragraph Style="{StaticResource H2}">九、绿色便携版与运行时</Paragraph>
                 <Paragraph Margin="0,0,0,4">根目录的 <Bold>QMScript.exe</Bold> 是启动器（不依赖 .NET），双击后先检测系统是否安装 .NET 10 桌面运行时，已安装则直接启动 App\QMScript.App.exe；未安装则提示并可自动打开 RuntimeSetup 目录的运行时安装包。主程序不含运行时，需先安装运行时才能运行。</Paragraph>

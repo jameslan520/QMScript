@@ -12,4 +12,8 @@
     <ProjectReference Include="..\QMScript.Core\QMScript.Core.csproj" />
     <ProjectReference Include="..\QMScript.Native\QMScript.Native.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\examples\*.json" Link="Resources\Examples\%(Filename)%(Extension)" LogicalName="QMScript.Examples.%(Filename)%(Extension)"/>
+    <EmbeddedResource Include="..\..\docs\使用说明.txt" Link="Resources\使用说明.txt" LogicalName="QMScript.UsageText"/>
+  </ItemGroup>
 </Project>

@@ -7,9 +7,15 @@
         >
     <DockPanel>
         <Menu DockPanel.Dock="Top">
+            <MenuItem Header="工具">
+                <MenuItem Header="鼠标测距" Click="MeasureMenuItem_Click"/>
+                <MenuItem Header="获取窗口句柄" Click="WindowPickerMenuItem_Click"/>
+            </MenuItem>
             <MenuItem Header="帮助">
                 <MenuItem Header="使用帮助" Click="HelpMenuItem_Click"/>
                 <Separator/>
+                <MenuItem Header="恢复默认设置" Click="RestoreDefaultsMenuItem_Click"
+                          ToolTip="恢复默认全局热键、内置示例脚本与使用说明文本"/>
                 <MenuItem Header="关于 QMScript" Click="AboutMenuItem_Click"/>
             </MenuItem>
         </Menu>
@@ -29,6 +35,10 @@
                 <Button x:Name="NewScriptButton" Content="新建" MinWidth="52" Margin="0,0,4,4" Click="NewScriptButton_Click"/>
                 <Button x:Name="DeleteScriptButton" Content="删除" MinWidth="52" Margin="0,0,4,4" Click="DeleteScriptButton_Click"/>
                 <Button x:Name="RenameScriptButton" Content="重命名" MinWidth="64" Margin="0,0,4,4" Click="RenameScriptButton_Click"/>
+                <Button x:Name="CopyScriptButton" Content="复制脚本" MinWidth="64" Margin="0,0,4,4" Click="CopyScriptButton_Click"
+                        ToolTip="把选中脚本的 JSON 复制到剪贴板"/>
+                <Button x:Name="PasteScriptButton" Content="粘贴脚本" MinWidth="64" Margin="0,0,4,4" Click="PasteScriptButton_Click"
+                        ToolTip="从剪贴板导入脚本（作为新脚本）"/>
                 <Button x:Name="SaveButton" Content="保存" MinWidth="52" Margin="0,0,4,4" Click="SaveButton_Click"
                         ToolTip="保存当前脚本（脚本自动保存到数据目录，绿色版为程序目录 Data 文件夹）"/>
             </WrapPanel>
@@ -77,6 +87,7 @@
                     <ComboBoxItem Content="组合键"/>
                     <ComboBoxItem Content="文本"/>
                     <ComboBoxItem Content="鼠标"/>
+                    <ComboBoxItem Content="移到焦点"/>
                     <ComboBoxItem Content="延时"/>
                     <ComboBoxItem Content="循环"/>
                     <ComboBoxItem Content="判断"/>
@@ -87,6 +98,13 @@
                     <ComboBoxItem Content="脚本块 (JS/C#)"/>
                     <ComboBoxItem Content="跳转"/>
                     <ComboBoxItem Content="标签"/>
+                    <ComboBoxItem Content="大小写转换"/>
+                    <ComboBoxItem Content="构建列表"/>
+                    <ComboBoxItem Content="读取文本"/>
+                    <ComboBoxItem Content="读取CSV"/>
+                    <ComboBoxItem Content="提取元素"/>
+                    <ComboBoxItem Content="窗口操作"/>
+                    <ComboBoxItem Content="生成序列"/>
                     <ComboBoxItem Content="停止"/>
                 </ComboBox>
                 <Button x:Name="AddCommandButton" Content="添加命令" Click="AddCommandButton_Click"/>

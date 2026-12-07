@@ -1,0 +1,32 @@
+<Window x:Class="QMScript.App.MouseMeasureWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="鼠标测距" Height="330" Width="420" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Topmost="True">
+    <StackPanel Margin="16">
+        <TextBlock Text="鼠标位置与移动距离测量" FontSize="16" FontWeight="Bold" Margin="0,0,0,10"/>
+        <TextBlock x:Name="CursorText" FontFamily="Consolas" FontSize="14" Foreground="#FF1F4E79"
+                   Text="当前光标：(-,-)" Margin="0,0,0,6"/>
+        <TextBlock Text="按热键（默认 Ctrl+Alt+Shift+M）取点：第一次记录起点，第二次记录终点，第三次重新开始。"
+                   TextWrapping="Wrap" FontSize="12" Foreground="#FF666666" Margin="0,0,0,12"/>
+
+        <Border Background="#FFF7F7F7" BorderBrush="#FFDDDDDD" BorderThickness="1" Padding="10" Margin="0,0,0,12">
+            <StackPanel>
+                <TextBlock x:Name="StartText" Text="起点：未记录" Margin="0,0,0,4"/>
+                <TextBlock x:Name="EndText" Text="终点：未记录" Margin="0,0,0,4"/>
+                <TextBlock x:Name="DeltaText" Text="偏移：ΔX = —，ΔY = —" Margin="0,0,0,4"/>
+                <TextBlock x:Name="DistanceText" Text="直线距离：— 像素"/>
+            </StackPanel>
+        </Border>
+
+        <TextBlock x:Name="HintText" Text="提示：设置起点后，把鼠标移到目标位置，再按一次热键即可测出偏移量。"
+                   TextWrapping="Wrap" FontSize="12" Foreground="#FF2E75B6" Margin="0,0,0,10"/>
+
+        <WrapPanel>
+            <Button Content="复制偏移量" Click="Copy_Click" MinWidth="96" Margin="0,0,6,6"/>
+            <Button Content="插入相对移动命令" Click="Insert_Click" MinWidth="140" Margin="0,0,6,6"/>
+            <Button Content="重置" Click="Reset_Click" MinWidth="60" Margin="0,0,6,6"/>
+            <Button Content="关闭" Click="Close_Click" MinWidth="60" Margin="0,0,6,6"/>
+        </WrapPanel>
+    </StackPanel>
+</Window>

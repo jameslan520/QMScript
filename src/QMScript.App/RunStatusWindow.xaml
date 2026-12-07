@@ -2,7 +2,8 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="QMScript 运行状态" Width="330" SizeToContent="Height" ResizeMode="NoResize"
-        ShowInTaskbar="False" Topmost="True" Focusable="False" WindowStyle="ToolWindow">
+        ShowInTaskbar="False" Topmost="True" Focusable="False" ShowActivated="False"
+        WindowStyle="ToolWindow">
     <Grid Margin="12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>

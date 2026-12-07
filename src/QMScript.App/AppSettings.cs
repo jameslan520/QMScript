@@ -8,6 +8,7 @@ public sealed class AppSettings
     public string RecordHotkey { get; set; } = "Ctrl+Alt+Shift+R";
     public string RunHotkey { get; set; } = "Ctrl+Alt+Shift+S";
     public string StopHotkey { get; set; } = "Ctrl+Alt+Shift+Q";
+    public string MeasureHotkey { get; set; } = "Ctrl+Alt+Shift+M";
 
     private static string SettingsPath => AppPaths.SettingsPath;
 

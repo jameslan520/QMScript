@@ -212,7 +212,19 @@ public static class Win32
         input.U.mi.dx = dx;
         input.U.mi.dy = dy;
         input.U.mi.dwFlags = MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE;
-        SendInput(1, new[] { input }, Marshal.SizeOf<INPUT>());
+
+        // SendInput 的绝对移动在部分系统/焦点状态下会被丢弃（约 1/4 概率），
+        // 表现为调用成功但光标停在原地。校验落点，未到位则重试，最后用 SetCursorPos 兜底。
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            SendInput(1, new[] { input }, Marshal.SizeOf<INPUT>());
+            Thread.Sleep(15);
+            var pos = GetCursorPosition();
+            if (pos.X == x && pos.Y == y) return;
+        }
+
+        // 兜底：SetCursorPos 不受输入注入过滤影响，保证最终落到目标
+        SetCursorPos(x, y);
     }
 
     public static void MoveMouseRelative(int dx, int dy)
@@ -302,6 +314,9 @@ public static class Win32
 
     [DllImport("user32.dll")]
     private static extern bool GetCursorPos(out POINT lpPoint);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetCursorPos(int X, int Y);
 
     [DllImport("user32.dll")]
     public static extern int GetSystemMetrics(int nIndex);

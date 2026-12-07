@@ -29,6 +29,7 @@ public partial class MainWindow : Window, IRunProgress
     private const int HotkeyRecord = 1;
     private const int HotkeyRun = 2;
     private const int HotkeyStop = 3;
+    private const int HotkeyMeasure = 4;
 
     private sealed class BranchTag
     {
@@ -42,6 +43,7 @@ public partial class MainWindow : Window, IRunProgress
 
     private readonly ObservableCollection<ScriptDocument> _scripts = new();
     private readonly InputRecorder _recorder = new();
+    private readonly IFocusLocator _focusLocator = new FocusLocator();
     private readonly AppSettings _settings = AppSettings.Load();
     private readonly string _scriptsDir;
     private readonly HashSet<ScriptCommand> _multiSelected = new();
@@ -52,6 +54,9 @@ public partial class MainWindow : Window, IRunProgress
     private bool _dragSuppressed;
     private bool _syncingSelection;
     private RunStatusWindow? _statusWindow;
+    private MouseMeasureWindow? _measureWindow;
+    private WindowPickerWindow? _windowPicker;
+    private readonly WindowManager _windowManager = new();
     private int _runIndex;
     private int _runTotal;
     private ScriptDocument? _current;
@@ -107,6 +112,64 @@ public partial class MainWindow : Window, IRunProgress
             "关于 QMScript", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
+    private void MeasureMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (_measureWindow == null || !_measureWindow.IsVisible)
+        {
+            _measureWindow = new MouseMeasureWindow(_settings.MeasureHotkey) { Owner = this };
+            _measureWindow.OffsetsReady += MeasureWindow_OffsetsReady;
+            _measureWindow.Closed += (_, _) => _measureWindow = null;
+            _measureWindow.Show();
+        }
+        else
+        {
+            _measureWindow.Activate();
+        }
+    }
+
+    private void WindowPickerMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (_windowPicker == null || !_windowPicker.IsVisible)
+        {
+            _windowPicker = new WindowPickerWindow { Owner = this };
+            _windowPicker.InsertRequested += WindowPicker_InsertRequested;
+            _windowPicker.Closed += (_, _) => _windowPicker = null;
+            _windowPicker.Show();
+        }
+        else
+        {
+            _windowPicker.Activate();
+        }
+    }
+
+    private void WindowPicker_InsertRequested(WindowCommand command)
+    {
+        InsertCommandAtSelection(command);
+        SetStatus($"已插入窗口操作命令：{Describe(command)}");
+    }
+
+    private void OpenOrCaptureMeasure()
+    {
+        if (_measureWindow == null || !_measureWindow.IsVisible)
+        {
+            MeasureMenuItem_Click(this, new RoutedEventArgs());
+            SetStatus($"鼠标测距已打开；当前光标位置已记为起点，按 {_settings.MeasureHotkey} 记录终点。");
+        }
+        _measureWindow?.CapturePoint();
+    }
+
+    private void MeasureWindow_OffsetsReady(int dx, int dy)
+    {
+        InsertCommandAtSelection(new MouseCommand
+        {
+            Action = QMScript.Core.MouseAction.MoveRelative,
+            OffsetX = dx,
+            OffsetY = dy,
+            Label = $"相对移动 ({dx},{dy})"
+        });
+        SetStatus($"已插入相对移动命令：ΔX={dx}，ΔY={dy}。");
+    }
+
     private void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
         IntPtr hwnd = new WindowInteropHelper(this).Handle;
@@ -151,13 +214,14 @@ public partial class MainWindow : Window, IRunProgress
         {
             [HotkeyRecord] = _settings.RecordHotkey,
             [HotkeyRun] = _settings.RunHotkey,
-            [HotkeyStop] = _settings.StopHotkey
+            [HotkeyStop] = _settings.StopHotkey,
+            [HotkeyMeasure] = _settings.MeasureHotkey
         };
         var failed = _hotkeys.RegisterAll(combos);
         RecordHotkeyBox.Text = _settings.RecordHotkey;
         RunHotkeyBox.Text = _settings.RunHotkey;
         StopHotkeyBox.Text = _settings.StopHotkey;
-        HotkeyHintText.Text = $"全局热键：{_settings.RecordHotkey} 录制 · {_settings.RunHotkey} 运行 · {_settings.StopHotkey} 停止";
+        HotkeyHintText.Text = $"全局热键：{_settings.RecordHotkey} 录制 · {_settings.RunHotkey} 运行 · {_settings.StopHotkey} 停止 · {_settings.MeasureHotkey} 测距取点";
         HotkeyErrorText.Text = failed.Count > 0
             ? "注册失败，可能被其他软件占用：" + string.Join("、", failed.Values)
             : "";
@@ -184,6 +248,7 @@ public partial class MainWindow : Window, IRunProgress
             case HotkeyRecord: ToggleRecord(); break;
             case HotkeyRun: _ = RunCheckedScriptsAsync(); break;
             case HotkeyStop: StopRun(); break;
+            case HotkeyMeasure: OpenOrCaptureMeasure(); break;
         }
     }
 
@@ -270,7 +335,6 @@ public partial class MainWindow : Window, IRunProgress
             return;
         }
 
-        bool wasVisible = IsVisible;
         _busy = true;
         _runTotal = runnable.Count;
         _runIndex = 0;
@@ -300,7 +364,7 @@ public partial class MainWindow : Window, IRunProgress
                 _runIndex++;
                 SetRunBadge(true, $"运行中 {_runIndex}/{_runTotal}");
                 SetStatus($"正在运行：{document.Name}（{_runIndex}/{_runTotal}）");
-                var engine = new ScriptEngine(injector, probe, logger, this);
+                var engine = new ScriptEngine(injector, probe, logger, this, focusLocator: _focusLocator, windowManager: _windowManager);
                 var result = await engine.RunAsync(document, _runCts.Token).ConfigureAwait(true);
                 SetStatus($"脚本 {document.Name} 结束：{result.Message}；执行 {result.Executed} 步，用时 {result.ElapsedMs} ms。");
             }
@@ -323,12 +387,8 @@ public partial class MainWindow : Window, IRunProgress
                 _tray.Text = "QMScript 自动化助手";
                 _tray.Icon = SystemIcons.Application;
             }
-            // 若运行前窗口已收起到托盘，运行结束后保持隐藏，不自动弹出。
-            if (wasVisible)
-            {
-                Show();
-                Activate();
-            }
+            // 运行结束后不再显示 / 激活主窗口，保持目标应用的最后执行状态，
+            // 避免抢走焦点破坏脚本执行结果。需要操作主窗口时可通过托盘图标或热键唤出。
         }
     }
 
@@ -536,7 +596,14 @@ public partial class MainWindow : Window, IRunProgress
             KeyCommand key => $"按键 {key.Key} ({key.Action})",
             HotkeyCommand hotkey => $"组合键 {string.Join("+", hotkey.Keys)}",
             TextCommand text => $"文本 \"{text.Value}\"",
-            MouseCommand mouse => $"鼠标 {mouse.Action}",
+            FocusMoveCommand focus => $"移到焦点({focus.Mode}) 偏移({focus.OffsetX},{focus.OffsetY})",
+            MouseCommand mouse => mouse.Action switch
+            {
+                QMScript.Core.MouseAction.Move => $"鼠标移动到 ({mouse.X},{mouse.Y})",
+                QMScript.Core.MouseAction.MoveRelative => $"鼠标相对移动 ({mouse.OffsetX},{mouse.OffsetY})",
+                QMScript.Core.MouseAction.WheelUp or QMScript.Core.MouseAction.WheelDown => $"鼠标 {mouse.Action} x{mouse.WheelAmount}",
+                _ => (mouse.X != 0 || mouse.Y != 0) ? $"鼠标 {mouse.Action} @({mouse.X},{mouse.Y})" : $"鼠标 {mouse.Action}（当前位置）"
+            },
             DelayCommand delay => $"延时 {delay.Ms} ms",
             LoopCommand loop => $"循环 {loop.Count} 次",
             IfCommand branch => $"判断 {branch.Condition.Kind}",
@@ -547,6 +614,13 @@ public partial class MainWindow : Window, IRunProgress
             ScriptBlockCommand block => $"脚本块({block.Language}) → {block.OutputVar}",
             GotoCommand jump => $"跳转到 {jump.TargetLabel}",
             LabelCommand label => $"标签 {label.Name}",
+            CaseCommand c => $"大小写 {c.Mode}（{c.Source}）→ {c.OutputVar}",
+            BuildListCommand b => $"构建列表 {b.Name}（{(string.IsNullOrEmpty(b.Separator) ? "按行" : b.Separator)}）",
+            ReadTextCommand r => $"读取文本 {r.FilePath} → {r.OutputVar}",
+            ReadCsvCommand r => $"读取CSV {r.FilePath} → {r.OutputVar}（{r.OutputKind}）",
+            GetItemCommand g => $"提取 {g.SourceVar}[{g.Path}] → {g.OutputVar}",
+            WindowCommand w => $"窗口 {w.Action}（{w.TargetKind}）",
+            SequenceCommand s => $"序列 {s.Base} {s.Start} 步长{s.Step} → {s.OutputVar}" + (s.EndMode == SequenceEndMode.ByCount ? $" ×{s.Count}" : $" 至{s.EndValue}"),
             StopCommand => "停止",
             _ => command.GetType().Name
         };
@@ -583,16 +657,24 @@ public partial class MainWindow : Window, IRunProgress
         1 => new HotkeyCommand(),
         2 => new TextCommand(),
         3 => new MouseCommand(),
-        4 => new DelayCommand(),
-        5 => new LoopCommand(),
-        6 => new IfCommand(),
-        7 => new SetVarCommand(),
-        8 => new IncVarCommand(),
-        9 => new DecVarCommand(),
-        10 => new ConcatCommand(),
-        11 => new ScriptBlockCommand(),
-        12 => new GotoCommand(),
-        13 => new LabelCommand(),
+        4 => new FocusMoveCommand(),
+        5 => new DelayCommand(),
+        6 => new LoopCommand(),
+        7 => new IfCommand(),
+        8 => new SetVarCommand(),
+        9 => new IncVarCommand(),
+        10 => new DecVarCommand(),
+        11 => new ConcatCommand(),
+        12 => new ScriptBlockCommand(),
+        13 => new GotoCommand(),
+        14 => new LabelCommand(),
+        15 => new CaseCommand(),
+        16 => new BuildListCommand(),
+        17 => new ReadTextCommand(),
+        18 => new ReadCsvCommand(),
+        19 => new GetItemCommand(),
+        20 => new WindowCommand(),
+        21 => new SequenceCommand(),
         _ => new StopCommand()
     };
 
@@ -645,8 +727,12 @@ public partial class MainWindow : Window, IRunProgress
 
     private void InsertCommandButton_Click(object sender, RoutedEventArgs e)
     {
+        InsertCommandAtSelection(CreateCommand());
+    }
+
+    private void InsertCommandAtSelection(ScriptCommand command)
+    {
         if (_current == null) return;
-        var command = CreateCommand();
         var anchor = PrimaryCommand();
         List<ScriptCommand> list;
         int index;
@@ -1167,6 +1253,61 @@ public partial class MainWindow : Window, IRunProgress
         SetStatus($"脚本已重命名为：{_current.Name}");
     }
 
+    private void CopyScriptButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_current == null)
+        {
+            SetStatus("请先选择一个脚本再复制。");
+            return;
+        }
+        try
+        {
+            if (EditorTabs.SelectedIndex == 1) ApplyJson(false);
+            string json = ScriptSerializer.ToJson(_current);
+            System.Windows.Clipboard.SetText(json);
+            SetStatus($"已复制脚本“{_current.Name}”到剪贴板（JSON）。");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("复制到剪贴板失败：" + ex.Message, "复制失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void PasteScriptButton_Click(object sender, RoutedEventArgs e)
+    {
+        string json;
+        try
+        {
+            if (!System.Windows.Clipboard.ContainsText()) { SetStatus("剪贴板中没有文本脚本内容。"); return; }
+            json = System.Windows.Clipboard.GetText();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("读取剪贴板失败：" + ex.Message, "粘贴失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        var doc = ScriptSerializer.FromJson(json);
+        if (doc == null)
+        {
+            MessageBox.Show("剪贴板内容不是有效的 QMScript 脚本 JSON。", "粘贴失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        // 避免重名覆盖：同名时追加 "（副本）" 直到唯一
+        string baseName = string.IsNullOrWhiteSpace(doc.Name) ? "粘贴的脚本" : doc.Name;
+        string name = baseName;
+        int n = 1;
+        while (_scripts.Any(s => string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase)))
+        {
+            name = $"{baseName}（副本{n++}）";
+        }
+        doc.Name = name;
+        doc.IsSelected = false;
+        _scripts.Add(doc);
+        SaveScripts();
+        ScriptList.SelectedItem = doc;
+        SetStatus($"已粘贴脚本：{doc.Name}（{doc.Commands.Count} 条命令）。");
+    }
+
     private void DeleteScriptButton_Click(object sender, RoutedEventArgs e)
     {
         if (_current == null) return;
@@ -1232,6 +1373,76 @@ public partial class MainWindow : Window, IRunProgress
         _settings.Save();
         ApplyHotkeys();
         SetStatus("热键设置已保存并生效。");
+    }
+
+    private void RestoreDefaultsMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        var result = MessageBox.Show(
+            "恢复默认设置将执行以下操作：\n\n" +
+            "1. 全局热键恢复为默认值（录制 Ctrl+Alt+Shift+R / 运行 Ctrl+Alt+Shift+S / 停止 Ctrl+Alt+Shift+Q / 测距 Ctrl+Alt+Shift+M）\n" +
+            "2. 重新生成内置示例脚本（已存在的同名示例将被覆盖）\n" +
+            "3. 恢复内置“使用说明.txt”\n\n" +
+            "你自建的脚本不会被删除。是否继续？",
+            "恢复默认设置", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (result != MessageBoxResult.Yes) return;
+
+        int restoredExamples = 0, failed = 0;
+
+        // 1) 恢复默认热键
+        _settings.RecordHotkey = "Ctrl+Alt+Shift+R";
+        _settings.RunHotkey = "Ctrl+Alt+Shift+S";
+        _settings.StopHotkey = "Ctrl+Alt+Shift+Q";
+        _settings.MeasureHotkey = "Ctrl+Alt+Shift+M";
+        _settings.Save();
+        ApplyHotkeys();
+
+        // 2) 恢复内置示例脚本（覆盖同名示例，不删除用户脚本）
+        try
+        {
+            AppPaths.EnsureDirectories();
+            foreach (var kv in DefaultContent.GetExampleScripts())
+            {
+                if (string.IsNullOrWhiteSpace(kv.Key)) continue;
+                string safe = string.Join("_", Path.GetFileNameWithoutExtension(kv.Key).Split(Path.GetInvalidFileNameChars())) + ".json";
+                File.WriteAllText(Path.Combine(_scriptsDir, safe), kv.Value);
+                restoredExamples++;
+            }
+        }
+        catch { failed++; }
+
+        // 3) 恢复使用说明文本
+        try
+        {
+            string? root = FindPortableRootForUsage();
+            if (root != null) File.WriteAllText(Path.Combine(root, "使用说明.txt"), DefaultContent.GetUsageText());
+            else failed++;
+        }
+        catch { failed++; }
+
+        // 重新加载脚本列表，让恢复的示例立即显示
+        _scripts.Clear();
+        _current = null;
+        LoadScripts();
+        ScriptList.Items.Refresh();
+        RefreshTree();
+        RefreshJson();
+        if (ScriptList.Items.Count > 0) ScriptList.SelectedIndex = 0;
+        SetStatus($"已恢复默认设置：热键已重置，示例脚本恢复 {restoredExamples} 个" + (failed > 0 ? $"（{failed} 项恢复失败）" : "") + "。");
+    }
+
+    private static string? FindPortableRootForUsage()
+    {
+        try
+        {
+            var dir = new DirectoryInfo(AppContext.BaseDirectory);
+            while (dir != null)
+            {
+                if (File.Exists(Path.Combine(dir.FullName, "portable"))) return dir.FullName;
+                dir = dir.Parent;
+            }
+        }
+        catch { }
+        return null;
     }
 
     private void CaptureKeyButton_Click(object sender, RoutedEventArgs e)

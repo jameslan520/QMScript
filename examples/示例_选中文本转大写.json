@@ -1,0 +1,52 @@
+{
+  "name": "\u793A\u4F8B_\u9009\u4E2D\u6587\u672C\u8F6C\u5927\u5199",
+  "isSelected": false,
+  "repeatCount": 1,
+  "commands": [
+    {
+      "type": "hotkey",
+      "keys": [
+        "Ctrl",
+        "A"
+      ],
+      "id": "b8d20af1532e4eb5aecb06dc5a354079",
+      "enabled": true,
+      "label": "\u5168\u9009\u76EE\u6807\u6587\u672C",
+      "comment": ""
+    },
+    {
+      "type": "hotkey",
+      "keys": [
+        "Ctrl",
+        "C"
+      ],
+      "id": "364372dcdba1476fa1364f09c1698d3d",
+      "enabled": true,
+      "label": "\u590D\u5236\u9009\u4E2D\u6587\u672C",
+      "comment": ""
+    },
+    {
+      "type": "delay",
+      "ms": 100,
+      "msExpression": "",
+      "id": "42fd5a9eb4d645059b6a2d1cc80230c2",
+      "enabled": true,
+      "label": "\u7B49\u5F85\u526A\u8D34\u677F\u5C31\u7EEA",
+      "comment": ""
+    },
+    {
+      "type": "case",
+      "mode": "Upper",
+      "source": "Clipboard",
+      "variableName": "text",
+      "literal": "",
+      "pasteBack": true,
+      "keepClipboard": false,
+      "outputVar": "upper",
+      "id": "d29a267bea6e4e14b770b20e61de2d97",
+      "enabled": true,
+      "label": "\u8F6C\u5927\u5199\u5E76\u7C98\u8D34\u56DE\u53BB",
+      "comment": ""
+    }
+  ]
+}

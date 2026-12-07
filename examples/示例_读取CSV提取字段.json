@@ -1,0 +1,66 @@
+{
+  "name": "\u793A\u4F8B_\u8BFB\u53D6CSV\u63D0\u53D6\u5B57\u6BB5",
+  "isSelected": false,
+  "repeatCount": 1,
+  "commands": [
+    {
+      "type": "readcsv",
+      "filePath": "C:\\data\\users.csv",
+      "outputVar": "users",
+      "delimiter": ",",
+      "outputKind": "ListOfDict",
+      "hasHeader": true,
+      "maxRows": 0,
+      "skipEmptyRows": true,
+      "continueOnError": true,
+      "id": "207441168ff14bb8a8eb33d92e53528c",
+      "enabled": true,
+      "label": "\u8BFB\u53D6CSV\u5230\u5B57\u5178\u5217\u8868 users",
+      "comment": ""
+    },
+    {
+      "type": "getitem",
+      "sourceVar": "users",
+      "path": "[0].name",
+      "outputVar": "first_name",
+      "defaultValue": "",
+      "normalizeNumber": true,
+      "id": "f38b32d849af44ad8ac71a1cc5b433df",
+      "enabled": true,
+      "label": "\u63D0\u53D6\u7B2C1\u884C name \u5B57\u6BB5",
+      "comment": ""
+    },
+    {
+      "type": "text",
+      "value": "\u7B2C\u4E00\u4E2A\u59D3\u540D\uFF1A{{first_name}}",
+      "method": "Unicode",
+      "trimVariables": true,
+      "id": "bf16705ad2f242aa8926841322351121",
+      "enabled": true,
+      "label": "\u8F93\u51FA\u7ED3\u679C",
+      "comment": ""
+    },
+    {
+      "type": "getitem",
+      "sourceVar": "users",
+      "path": "[1].city",
+      "outputVar": "second_city",
+      "defaultValue": "",
+      "normalizeNumber": true,
+      "id": "2ecdab082f8f4bfdb41e4f7a8d0ca40e",
+      "enabled": true,
+      "label": "\u63D0\u53D6\u7B2C2\u884C city \u5B57\u6BB5",
+      "comment": ""
+    },
+    {
+      "type": "text",
+      "value": "\u7B2C\u4E8C\u4E2A\u57CE\u5E02\uFF1A{{second_city}}",
+      "method": "Unicode",
+      "trimVariables": true,
+      "id": "1dbdb18e8ba54abab247e38ca63d1e7f",
+      "enabled": true,
+      "label": "\u8F93\u51FA\u7ED3\u679C",
+      "comment": ""
+    }
+  ]
+}

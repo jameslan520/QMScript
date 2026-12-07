@@ -18,7 +18,7 @@ src/
 | --- | --- | --- |
 | QMScript.App | `net10.0-windows` | WPF + WinForms（`PropertyGrid`、`NotifyIcon`） |
 | QMScript.Core | `net10.0` | Jint 4.18.2、Roslyn 4.14.0、Basic.Reference.Assemblies.Net100 |
-| QMScript.Native | `net10.0-windows` | Win32 P/Invoke，`AllowUnsafeBlocks` |
+| QMScript.Native | `net10.0-windows` | Win32 P/Invoke、`Interop.UIAutomationClient` 10.19041.0（焦点定位），`AllowUnsafeBlocks` |
 | QMScript.Launcher | `net48` | Microsoft.NETFramework.ReferenceAssemblies |
 
 ## 2. 开发环境准备
@@ -115,6 +115,9 @@ Compress-Archive -Path publish\green\* -DestinationPath dist\QMScript_绿色版_
 | 录制 | `Ctrl+Alt+Shift+R` |
 | 运行 | `Ctrl+Alt+Shift+S` |
 | 停止 | `Ctrl+Alt+Shift+Q` |
+| 测距取点 | `Ctrl+Alt+Shift+M` |
+
+菜单“帮助 → 恢复默认设置”会把上述热键重置为默认值，并从程序集内置资源重新生成示例脚本与根目录“使用说明.txt”。内置内容由 `App/DefaultContent.cs` 读取，示例脚本通过 `QMScript.App.csproj` 的 `EmbeddedResource`（LogicalName 前缀 `QMScript.Examples.`）嵌入，使用说明为 `QMScript.UsageText`。新增示例时直接把 JSON 放入 `examples/` 即可，编译时自动嵌入；恢复时按文件名写回 `Data/Scripts/`，不删除用户自建脚本。
 
 脚本内部 `name` 应与文件名（不含扩展名）一致。若不一致，程序保存时会按 `name` 再生成一份 JSON，造成“重复示例”。
 
@@ -135,7 +138,8 @@ Compress-Archive -Path publish\green\* -DestinationPath dist\QMScript_绿色版_
 | `hotkey` | `HotkeyCommand` | `Keys` |
 | `text` | `TextCommand` | `Value`、`Method`、`TrimVariables` |
 | `mouse` | `MouseCommand` | `Action`、`X/Y`、`OffsetX/OffsetY`、`WheelAmount` |
-| `delay` | `DelayCommand` | `Ms` |
+| `focusmove` | `FocusMoveCommand` | `Mode`、`OffsetX/OffsetY`、`TimeoutMs`（UI Automation 焦点定位） |
+| `delay` | `DelayCommand` | `Ms`、`MsExpression`（变量表达式优先） |
 | `loop` | `LoopCommand` | `Count`、`IndexVar`、`WaitMs`、`Body` |
 | `if` | `IfCommand` | `Condition`、`Then`、`Else` |
 | `setvar` | `SetVarCommand` | `Name`、`Expression` |
@@ -145,6 +149,13 @@ Compress-Archive -Path publish\green\* -DestinationPath dist\QMScript_绿色版_
 | `scriptblock` | `ScriptBlockCommand` | `Language`、`Code`、`InputVars`、`OutputVar`、`TimeoutMs` |
 | `goto` | `GotoCommand` | `TargetLabel` |
 | `label` | `LabelCommand` | `Name` |
+| `case` | `CaseCommand` | `Mode`、`Source`、`VariableName/Literal`、`PasteBack`、`KeepClipboard`、`OutputVar` |
+| `buildlist` | `BuildListCommand` | `Name`、`Source/Lines`、`Separator`、`TrimItems`、`SkipEmpty`、`ElementType` |
+| `readtext` | `ReadTextCommand` | `FilePath`、`OutputVar`、`MaxLines`、`SkipEmptyLines`、`TrimLines`、`ContinueOnError` |
+| `readcsv` | `ReadCsvCommand` | `FilePath`、`OutputVar`、`Delimiter`、`OutputKind`、`HasHeader`、`MaxRows`、`ContinueOnError` |
+| `getitem` | `GetItemCommand` | `SourceVar`、`Path`（可含 `{{变量}}`）、`OutputVar`、`DefaultValue`、`NormalizeNumber` |
+| `window` | `WindowCommand` | `Action`、`TargetKind`、`Handle/Keyword`、`X/Y/Width/Height`、`ContinueOnError` |
+| `sequence` | `SequenceCommand` | `Base`（Decimal/Octal/Hexadecimal）、`Start`、`Step`、`EndMode`（ByCount/ByEnd）、`Count/EndValue`、`Prefix/Suffix`、`UppercaseHex`、`OutputVar` |
 | `stop` | `StopCommand` | 无 |
 
 所有 JSON 应通过 `ScriptSerializer.ToJson` / `FromJson` 生成或解析。手写 JSON 时请确保 `type` 字段位于对象属性前部，否则 .NET 10 的多态反序列化可能失败。
@@ -174,12 +185,21 @@ Compress-Archive -Path publish\green\* -DestinationPath dist\QMScript_绿色版_
 - 变量可写成 `{{i}}` 或 `i`；结果用不变文化格式化，整数不带小数。
 - `StringEvaluator.Concat` 将模板中的 `{{变量}}` 替换为变量值；默认 `TrimEnd()` 清理尾部空白，可通过 `TrimVariables` / `TrimValues` 关闭。
 
+### 结构化变量与路径语法
+
+- 变量表仍是 `Dictionary<string,string>`（`OrdinalIgnoreCase`）。列表 / 二维数组 / 字典以 JSON 文本存入普通变量，保持与全部命令及脚本块的兼容。
+- `DataValues` 负责构建 JSON、CSV 解析（支持引号包裹与 `""` 转义）与路径提取；`ParsePath` 把 `rows[0].name` 解析为索引 / 键序列。
+- 路径语法在 `ScriptEngine.GetVar` 中实现：`{{list[0]}}`、`{{rows[1][2]}}`、`{{dict.name}}`、`{{rows[0].列名}}`。根变量名之后的 `[...]` 或 `.` 触发 JSON 提取；表达式与文本展开共用同一入口。
+- `GetItemCommand.Path` 会先做 `StringEvaluator.Concat` 变量展开，因此循环里可用 `[{{i}}]` 动态取元素，结果存入普通变量供后续命令使用。
+- 大小写转换由 `CaseCommand` 实现：Clipboard 源配合 `Ctrl+C`/`Ctrl+V` 处理目标程序选中文本；`IEnvironmentProbe.SetClipboardText` 经 UI 线程 Dispatcher 写剪贴板，避免 STA 问题。
+
 ## 9. 原生输入层
 
 - `InputInjector` 使用 `SendInput` 发送按键扫描码、Unicode 字符与鼠标事件；换行会转成 Enter。`TextMethod` 枚举保留兼容，当前 `TypeText` 统一走 Unicode 注入。
 - `HotkeyManager` 封装 `RegisterHotKey` / `UnregisterHotKey`，`HandleMessage` 根据 `wParam` 触发对应回调。
 - `ForegroundTracker` 记录最近一个非自身前台窗口，供运行时“锁定目标窗口”使用；`EnsureTargetForeground()` 在回放前尝试恢复该窗口。
 - `InputRecorder` 使用 `WH_KEYBOARD_LL` 与 `WH_MOUSE_LL` 钩子录制事件，最多缓存 20000 条；连续 3 个以上字母/数字会被合并为 `text` 命令，短于 30ms 的间隔不会生成 `delay`。
+- `WindowManager` 实现 `IWindowManager`：`EnumWindows` 枚举可见顶层窗口、`WindowFromPoint` 点选拾取句柄、`SetForegroundWindow` 激活、`PostMessage(WM_CLOSE)` 关闭、`ShowWindow` 最小化/最大化/还原/隐藏/显示、`MoveWindow` 移动调整大小。支持按句柄（十进制或 0x 十六进制）、标题包含、进程名包含定位。工具窗口 `WindowPickerWindow` 提供列表选择、鼠标拾取、复制句柄与插入窗口操作命令。
 
 ## 10. 嵌入脚本块
 

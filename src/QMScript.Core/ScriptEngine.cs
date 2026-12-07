@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Globalization;
+using System.Text;
 
 namespace QMScript.Core;
 
@@ -17,6 +19,30 @@ public interface IEnvironmentProbe
     string GetForegroundTitle();
     string GetForegroundProcess();
     string GetClipboardText();
+    void SetClipboardText(string text);
+}
+
+/// <summary>窗口操作能力（由 Windows 原生层实现）。</summary>
+public interface IWindowManager
+{
+    bool Activate(IntPtr handle);
+    bool Close(IntPtr handle);
+    bool Minimize(IntPtr handle);
+    bool Maximize(IntPtr handle);
+    bool Restore(IntPtr handle);
+    bool Move(IntPtr handle, int x, int y, int width, int height);
+    bool Hide(IntPtr handle);
+    bool Show(IntPtr handle);
+    IntPtr FindByHandle(string handleText);
+    IntPtr FindByTitle(string keyword);
+    IntPtr FindByProcess(string keyword);
+    IntPtr Foreground();
+}
+
+/// <summary>获取键盘焦点元素在屏幕上的位置（由 Windows UI Automation 实现）。</summary>
+public interface IFocusLocator
+{
+    bool TryGetFocusPoint(FocusMoveMode mode, int timeoutMs, out int x, out int y);
 }
 
 public interface IRunLogger
@@ -43,6 +69,8 @@ public sealed class ScriptEngine
     private readonly IEnvironmentProbe _probe;
     private readonly IRunLogger _logger;
     private readonly IRunProgress? _progress;
+    private readonly IFocusLocator? _focusLocator;
+    private readonly IWindowManager? _windowManager;
     private readonly Dictionary<string, string> _variables = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<ScriptLanguage, IScriptBlockRunner> _runners;
     private int _executed;
@@ -51,12 +79,15 @@ public sealed class ScriptEngine
     private int _totalRounds;
 
     public ScriptEngine(IInputInjector injector, IEnvironmentProbe probe, IRunLogger logger,
-        IRunProgress? progress = null, IEnumerable<IScriptBlockRunner>? runners = null)
+        IRunProgress? progress = null, IEnumerable<IScriptBlockRunner>? runners = null,
+        IFocusLocator? focusLocator = null, IWindowManager? windowManager = null)
     {
         _injector = injector;
         _probe = probe;
         _logger = logger;
         _progress = progress;
+        _focusLocator = focusLocator;
+        _windowManager = windowManager;
         _runners = (runners ?? new IScriptBlockRunner[]
         {
             new JavaScriptScriptRunner(),
@@ -159,9 +190,38 @@ public sealed class ScriptEngine
             case MouseCommand mouse:
                 _injector.Mouse(mouse);
                 break;
-            case DelayCommand delay:
-                await DelayAsync(Math.Max(0, delay.Ms), ct).ConfigureAwait(false);
+            case FocusMoveCommand focus:
+            {
+                if (_focusLocator == null ||
+                    !_focusLocator.TryGetFocusPoint(focus.Mode, focus.TimeoutMs, out int fx, out int fy))
+                {
+                    _logger.Log("焦点定位失败：未获取到有效的焦点位置，已跳过。");
+                    break;
+                }
+                int tx = fx + focus.OffsetX;
+                int ty = fy + focus.OffsetY;
+                _injector.Mouse(new MouseCommand { Action = MouseAction.Move, X = tx, Y = ty });
+                _logger.Log($"焦点定位 → ({tx},{ty})");
                 break;
+            }
+            case DelayCommand delay:
+            {
+                int ms = delay.Ms;
+                if (!string.IsNullOrWhiteSpace(delay.MsExpression))
+                {
+                    try
+                    {
+                        ms = (int)Math.Round(ExpressionEvaluator.EvaluateNumber(delay.MsExpression, GetVar));
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.Log($"延时表达式计算失败：{ex.Message}，改用 Ms = {delay.Ms}");
+                        ms = delay.Ms;
+                    }
+                }
+                await DelayAsync(Math.Max(0, ms), ct).ConfigureAwait(false);
+                break;
+            }
             case SetVarCommand setVar:
                 _variables[setVar.Name] = ExpressionEvaluator.Evaluate(setVar.Expression, GetVar);
                 _logger.Log($"变量 {setVar.Name} = {_variables[setVar.Name]}");
@@ -213,11 +273,246 @@ public sealed class ScriptEngine
             }
             case GotoCommand jump:
                 return FlowSignal.Goto(jump.TargetLabel);
+            case CaseCommand caseCommand:
+                ExecuteCase(caseCommand);
+                break;
+            case BuildListCommand buildList:
+                ExecuteBuildList(buildList);
+                break;
+            case ReadTextCommand readText:
+                ExecuteReadText(readText);
+                break;
+            case ReadCsvCommand readCsv:
+                ExecuteReadCsv(readCsv);
+                break;
+            case GetItemCommand getItem:
+                ExecuteGetItem(getItem);
+                break;
+            case WindowCommand windowCommand:
+                ExecuteWindowCommand(windowCommand);
+                break;
+            case SequenceCommand sequence:
+                ExecuteSequence(sequence);
+                break;
             case StopCommand:
                 return FlowSignal.Stop();
         }
         return FlowSignal.Next();
     }
+
+    private void ExecuteCase(CaseCommand command)
+    {
+        string source = command.Source switch
+        {
+            CaseSourceKind.Variable => GetVar(command.VariableName),
+            CaseSourceKind.Literal => StringEvaluator.Concat(command.Literal, GetVar, false),
+            _ => _probe.GetClipboardText()
+        };
+        string result = command.Mode switch
+        {
+            TextCaseMode.Upper => source.ToUpperInvariant(),
+            TextCaseMode.Lower => source.ToLowerInvariant(),
+            TextCaseMode.Title => ToTitleCase(source),
+            _ => source
+        };
+        if (!string.IsNullOrEmpty(command.OutputVar)) _variables[command.OutputVar] = result;
+        if (command.Source == CaseSourceKind.Clipboard && command.PasteBack)
+        {
+            if (!command.KeepClipboard) _probe.SetClipboardText(result);
+            _injector.Hotkey(new[] { "Ctrl", "V" });
+        }
+        else if (!command.KeepClipboard)
+        {
+            _probe.SetClipboardText(result);
+        }
+        _logger.Log($"大小写转换（{command.Mode}）→ {(command.OutputVar.Length > 0 ? command.OutputVar + " = " : "")}\"{Truncate(result)}\"");
+    }
+
+    private static string ToTitleCase(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return text;
+        var sb = new StringBuilder(text.Length);
+        bool newWord = true;
+        foreach (char c in text)
+        {
+            if (char.IsWhiteSpace(c)) { sb.Append(c); newWord = true; }
+            else if (newWord) { sb.Append(char.ToUpperInvariant(c)); newWord = false; }
+            else sb.Append(char.ToLowerInvariant(c));
+        }
+        return sb.ToString();
+    }
+
+    private void ExecuteBuildList(BuildListCommand command)
+    {
+        IEnumerable<string> items;
+        if (!string.IsNullOrEmpty(command.Source))
+        {
+            string raw = StringEvaluator.Concat(command.Source, GetVar, false);
+            items = string.IsNullOrEmpty(command.Separator)
+                ? raw.Split(new[] { '\r', '\n' }, StringSplitOptions.None)
+                : raw.Split(new[] { NormalizeDelimiter(command.Separator) }, StringSplitOptions.None);
+        }
+        else
+        {
+            items = command.Lines ?? Array.Empty<string>();
+        }
+        if (command.TrimItems) items = items.Select(s => s.Trim());
+        if (command.SkipEmpty) items = items.Where(s => s.Length > 0);
+        var materialized = items.ToList();
+        _variables[command.Name] = DataValues.BuildList(materialized, command.ElementType);
+        _logger.Log($"列表 {command.Name} 已构建，元素数 = {materialized.Count}");
+    }
+
+    private void ExecuteSequence(SequenceCommand command)
+    {
+        try
+        {
+            long start = (long)Math.Round(ExpressionEvaluator.EvaluateNumber(command.Start, GetVar));
+            long step = (long)Math.Round(ExpressionEvaluator.EvaluateNumber(command.Step, GetVar));
+            if (step == 0)
+            {
+                _logger.Log($"序列 {command.OutputVar} 生成失败：步长不能为 0。");
+                return;
+            }
+
+            int count;
+            if (command.EndMode == SequenceEndMode.ByEnd)
+            {
+                long end = (long)Math.Round(ExpressionEvaluator.EvaluateNumber(command.EndValue, GetVar));
+                if ((step > 0 && end < start) || (step < 0 && end > start))
+                {
+                    _logger.Log($"序列 {command.OutputVar} 生成 0 项：结束值与起始值/步长方向不一致。");
+                    _variables[command.OutputVar] = DataValues.BuildList(new List<string>(), DataElementType.String);
+                    return;
+                }
+                long span = (end - start) / step;
+                if (span < 0) span = 0;
+                if (span > int.MaxValue - 1) span = int.MaxValue - 1;
+                count = (int)span + 1;
+            }
+            else
+            {
+                count = command.Count;
+            }
+            if (count < 0) count = 0;
+            if (count > 100000) count = 100000; // 防止误操作生成过多
+
+            string prefix = StringEvaluator.Concat(command.Prefix ?? "", GetVar, false);
+            string suffix = StringEvaluator.Concat(command.Suffix ?? "", GetVar, false);
+            var values = new List<string>(count);
+            for (int i = 0; i < count; i++)
+            {
+                long v = start + step * i;
+                string num = command.Base switch
+                {
+                    SequenceBase.Octal => Convert.ToString(v, 8),
+                    SequenceBase.Hexadecimal => (command.UppercaseHex ? Convert.ToString(v, 16).ToUpperInvariant() : Convert.ToString(v, 16).ToLowerInvariant()),
+                    _ => v.ToString()
+                };
+                values.Add(prefix + num + suffix);
+            }
+            _variables[command.OutputVar] = DataValues.BuildList(values, DataElementType.String);
+            _logger.Log($"序列 {command.OutputVar} 已生成 {count} 项（{command.Base}，{prefix}…{suffix}）：{string.Join(", ", values.Take(5))}{(count > 5 ? " …" : "")}");
+        }
+        catch (Exception ex)
+        {
+            _logger.Log($"序列 {command.OutputVar} 生成失败：{ex.Message}");
+        }
+    }
+
+    private static char NormalizeDelimiter(string delimiter)
+    {
+        string d = (delimiter ?? "").Trim();
+        if (d.Length == 0) return ',';
+        return d == "\\t" || d == "\t" ? '\t' : d[0];
+    }
+
+    private void ExecuteReadText(ReadTextCommand command)
+    {
+        try
+        {
+            string path = StringEvaluator.Concat(command.FilePath, GetVar, false);
+            var lines = new List<string>();
+            foreach (string raw in File.ReadLines(path))
+            {
+                if (command.MaxLines > 0 && lines.Count >= command.MaxLines) break;
+                string line = command.TrimLines ? raw.Trim() : raw;
+                if (command.SkipEmptyLines && string.IsNullOrWhiteSpace(line)) continue;
+                lines.Add(line);
+            }
+            _variables[command.OutputVar] = DataValues.BuildList(lines, DataElementType.String);
+            _logger.Log($"读取文本 {Path.GetFileName(path)} → {command.OutputVar}，共 {lines.Count} 行");
+        }
+        catch (Exception ex)
+        {
+            _logger.Log($"读取文本失败：{ex.Message}");
+            if (!command.ContinueOnError) throw;
+        }
+    }
+
+    private void ExecuteReadCsv(ReadCsvCommand command)
+    {
+        try
+        {
+            string path = StringEvaluator.Concat(command.FilePath, GetVar, false);
+            string text = File.ReadAllText(path);
+            var rows = DataValues.ParseCsv(text, command.Delimiter, command.SkipEmptyRows, command.MaxRows);
+            _variables[command.OutputVar] = DataValues.CsvToJson(rows, command.OutputKind, command.HasHeader);
+            _logger.Log($"读取 CSV {Path.GetFileName(path)} → {command.OutputVar}，共 {rows.Count} 行");
+        }
+        catch (Exception ex)
+        {
+            _logger.Log($"读取 CSV 失败：{ex.Message}");
+            if (!command.ContinueOnError) throw;
+        }
+    }
+
+    private void ExecuteGetItem(GetItemCommand command)
+    {
+        string json = GetVar(command.SourceVar);
+        // Path 支持变量展开，便于循环里用 {{i}} 动态取元素，如 [{{i}}] 或 {{col}}
+        string path = StringEvaluator.Concat(command.Path, GetVar, false);
+        string? value = DataValues.GetByPath(json, path);
+        if (string.IsNullOrEmpty(value)) value = StringEvaluator.Concat(command.DefaultValue, GetVar, false);
+        if (command.NormalizeNumber && double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double n))
+            value = ExpressionEvaluator.Format(n);
+        _variables[command.OutputVar] = value ?? "";
+        _logger.Log($"提取 {command.SourceVar} 路径 {path} → {command.OutputVar} = \"{Truncate(value ?? "")}\"");
+    }
+
+    private void ExecuteWindowCommand(WindowCommand command)
+    {
+        if (_windowManager == null) { _logger.Log("窗口操作失败：未初始化窗口管理器。"); return; }
+        IntPtr handle = command.TargetKind switch
+        {
+            WindowTargetKind.Handle => _windowManager.FindByHandle(StringEvaluator.Concat(command.Handle, GetVar, false)),
+            WindowTargetKind.TitleContains => _windowManager.FindByTitle(StringEvaluator.Concat(command.Keyword, GetVar, false)),
+            WindowTargetKind.ProcessContains => _windowManager.FindByProcess(StringEvaluator.Concat(command.Keyword, GetVar, false)),
+            _ => _windowManager.Foreground()
+        };
+        if (handle == IntPtr.Zero)
+        {
+            _logger.Log($"窗口操作失败：未找到目标窗口（{command.TargetKind}）。");
+            if (!command.ContinueOnError) throw new InvalidOperationException("未找到目标窗口");
+            return;
+        }
+        bool ok = command.Action switch
+        {
+            WindowAction.Activate => _windowManager.Activate(handle),
+            WindowAction.Close => _windowManager.Close(handle),
+            WindowAction.Minimize => _windowManager.Minimize(handle),
+            WindowAction.Maximize => _windowManager.Maximize(handle),
+            WindowAction.Restore => _windowManager.Restore(handle),
+            WindowAction.Move or WindowAction.Resize or WindowAction.MoveResize =>
+                _windowManager.Move(handle, command.X, command.Y, command.Width, command.Height),
+            WindowAction.Hide => _windowManager.Hide(handle),
+            WindowAction.Show => _windowManager.Show(handle),
+            _ => false
+        };
+        _logger.Log($"窗口操作 {command.Action} (句柄 {handle.ToInt64()}) → {(ok ? "成功" : "失败")}");
+    }
+
+    private static string Truncate(string text) => text.Length > 80 ? text[..80] + "..." : text;
 
     private void RunScriptBlock(ScriptBlockCommand block, CancellationToken ct)
     {
@@ -285,7 +580,27 @@ public sealed class ScriptEngine
     private static bool Contains(string source, string value) =>
         !string.IsNullOrWhiteSpace(value) && source.Contains(value, StringComparison.OrdinalIgnoreCase);
 
-    private string GetVar(string name) => _variables.TryGetValue(name, out var value) ? value : "";
+    private string GetVar(string name)
+    {
+        // 支持路径语法：{{list[0]}}、{{rows[1].name}}、{{dict.key}}
+        // 先取根变量名，再用 DataValues 按路径从 JSON 中提取
+        string trimmed = (name ?? "").Trim();
+        int bracket = trimmed.IndexOf('[');
+        int dot = trimmed.IndexOf('.');
+        int split = bracket >= 0 ? (dot >= 0 ? Math.Min(bracket, dot) : bracket) : dot;
+        if (split > 0)
+        {
+            string root = trimmed[..split];
+            string path = trimmed[split..];
+            if (_variables.TryGetValue(root, out var json))
+            {
+                string? extracted = DataValues.GetByPath(json, path);
+                return extracted ?? "";
+            }
+            return "";
+        }
+        return _variables.TryGetValue(trimmed, out var value) ? value : "";
+    }
 
     private static async Task DelayAsync(int ms, CancellationToken ct)
     {

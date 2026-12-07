@@ -1,0 +1,63 @@
+{
+  "name": "\u793A\u4F8B_\u9010\u884C\u5F55\u5165\u6587\u672C",
+  "isSelected": false,
+  "repeatCount": 1,
+  "commands": [
+    {
+      "type": "readtext",
+      "filePath": "C:\\data\\names.txt",
+      "outputVar": "lines",
+      "maxLines": 0,
+      "skipEmptyLines": true,
+      "trimLines": true,
+      "continueOnError": true,
+      "id": "44ac33de863a4114bfd17ba0402416c5",
+      "enabled": true,
+      "label": "\u8BFB\u53D6\u6587\u672C\u5230\u5217\u8868 lines",
+      "comment": ""
+    },
+    {
+      "type": "loop",
+      "count": 5,
+      "indexVar": "i",
+      "waitMs": 0,
+      "body": [
+        {
+          "type": "getitem",
+          "sourceVar": "lines",
+          "path": "[{{i}}]",
+          "outputVar": "line",
+          "defaultValue": "",
+          "normalizeNumber": true,
+          "id": "831b60671d6949898ff343ded8582be1",
+          "enabled": true,
+          "label": "\u53D6\u7B2C {{i}} \u884C",
+          "comment": ""
+        },
+        {
+          "type": "text",
+          "value": "{{line}}",
+          "method": "Unicode",
+          "trimVariables": true,
+          "id": "97d17e0ffbf44b459942e209b9fb8dee",
+          "enabled": true,
+          "label": "\u5F55\u5165\u8BE5\u884C",
+          "comment": ""
+        },
+        {
+          "type": "key",
+          "key": "Enter",
+          "action": "Press",
+          "id": "851fd36ff15642398ee2284a1b5280e9",
+          "enabled": true,
+          "label": "\u6362\u884C",
+          "comment": ""
+        }
+      ],
+      "id": "788b6be59b304cbf9ae9c69db7315782",
+      "enabled": true,
+      "label": "\u9010\u884C\u5F55\u5165\u524D5\u884C",
+      "comment": ""
+    }
+  ]
+}

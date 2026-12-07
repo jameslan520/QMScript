@@ -21,14 +21,26 @@ public sealed class AppEnvironmentProbe : IEnvironmentProbe
 
     public string GetClipboardText() => Dispatch(() =>
     {
-                try { return System.Windows.Clipboard.GetText(); }
+        try { return System.Windows.Clipboard.GetText(); }
         catch { return ""; }
+    });
+
+    public void SetClipboardText(string text) => Dispatch(() =>
+    {
+        try { System.Windows.Clipboard.SetText(text ?? ""); }
+        catch { }
     });
 
     private T Dispatch<T>(Func<T> action)
     {
         if (_window.Dispatcher.CheckAccess()) return action();
         return _window.Dispatcher.Invoke(action);
+    }
+
+    private void Dispatch(Action action)
+    {
+        if (_window.Dispatcher.CheckAccess()) action();
+        else _window.Dispatcher.Invoke(action);
     }
 }
 

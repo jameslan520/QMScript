@@ -1,0 +1,59 @@
+{
+  "name": "\u793A\u4F8B_\u5217\u8868\u4E0E\u7A97\u53E3\u64CD\u4F5C",
+  "isSelected": false,
+  "repeatCount": 1,
+  "commands": [
+    {
+      "type": "buildlist",
+      "name": "items",
+      "source": "\u82F9\u679C,\u9999\u8549,\u6A59\u5B50",
+      "lines": [],
+      "separator": ",",
+      "trimItems": true,
+      "skipEmpty": true,
+      "elementType": "String",
+      "id": "3667795756d849f4b56a80e6b1228d9b",
+      "enabled": true,
+      "label": "\u6784\u5EFA\u6C34\u679C\u5217\u8868",
+      "comment": ""
+    },
+    {
+      "type": "getitem",
+      "sourceVar": "items",
+      "path": "[1]",
+      "outputVar": "picked",
+      "defaultValue": "",
+      "normalizeNumber": true,
+      "id": "f3bface08d1e4b1f9a06c8ca435c79b5",
+      "enabled": true,
+      "label": "\u53D6\u7B2C2\u9879",
+      "comment": ""
+    },
+    {
+      "type": "text",
+      "value": "\u6211\u9009\u4E86 {{picked}}",
+      "method": "Unicode",
+      "trimVariables": true,
+      "id": "86bf0972328b4df5ad1bae4fd030b72b",
+      "enabled": true,
+      "label": "\u8F93\u51FA",
+      "comment": ""
+    },
+    {
+      "type": "window",
+      "action": "Maximize",
+      "targetKind": "TitleContains",
+      "handle": "",
+      "keyword": "\u5DE5\u4F5C\u7C3F",
+      "x": 0,
+      "y": 0,
+      "width": 800,
+      "height": 600,
+      "continueOnError": true,
+      "id": "b785065fa49342afbe3745a95a32ea07",
+      "enabled": true,
+      "label": "\u6700\u5927\u5316WPS\u7A97\u53E3",
+      "comment": ""
+    }
+  ]
+}

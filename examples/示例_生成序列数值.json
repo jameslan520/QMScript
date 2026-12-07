@@ -1,0 +1,63 @@
+{
+  "name": "\u793A\u4F8B_\u751F\u6210\u5E8F\u5217\u6570\u503C",
+  "isSelected": false,
+  "repeatCount": 1,
+  "commands": [
+    {
+      "type": "sequence",
+      "base": "Decimal",
+      "start": "1",
+      "step": "1",
+      "endMode": "ByCount",
+      "count": 10,
+      "endValue": "100",
+      "prefix": "NO.",
+      "suffix": "",
+      "uppercaseHex": true,
+      "outputVar": "nums",
+      "id": "60dc4c9e0b0946aaa3c44ac55c007e71",
+      "enabled": true,
+      "label": "\u751F\u6210 10 \u4E2A\u5341\u8FDB\u5236\u5E8F\u53F7 NO.1\u2026NO.10",
+      "comment": ""
+    },
+    {
+      "type": "getitem",
+      "sourceVar": "nums",
+      "path": "[0]",
+      "outputVar": "first",
+      "defaultValue": "",
+      "normalizeNumber": true,
+      "id": "d82df58711a9473089ed0d2312e81aad",
+      "enabled": true,
+      "label": "\u53D6\u7B2C 1 \u4E2A",
+      "comment": ""
+    },
+    {
+      "type": "text",
+      "value": "\u7B2C\u4E00\u4E2A\u5E8F\u53F7\uFF1A{{first}}",
+      "method": "Unicode",
+      "trimVariables": true,
+      "id": "e6880bc94ba24c8c845935c23110816c",
+      "enabled": true,
+      "label": "\u8F93\u51FA",
+      "comment": ""
+    },
+    {
+      "type": "sequence",
+      "base": "Hexadecimal",
+      "start": "10",
+      "step": "16",
+      "endMode": "ByCount",
+      "count": 5,
+      "endValue": "100",
+      "prefix": "0x",
+      "suffix": "",
+      "uppercaseHex": true,
+      "outputVar": "hexes",
+      "id": "fd5b676ddaf74fb7b6207e2ec3b74fa6",
+      "enabled": true,
+      "label": "\u751F\u6210 5 \u4E2A\u5341\u516D\u8FDB\u5236\u5730\u5740 0x10\u20260x50",
+      "comment": ""
+    }
+  ]
+}
