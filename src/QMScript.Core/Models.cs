@@ -18,11 +18,23 @@ public enum WindowAction { Activate, Close, Minimize, Maximize, Restore, Move, R
 public enum WindowTargetKind { Foreground, Handle, TitleContains, ProcessContains }
 public enum SequenceBase { Decimal, Octal, Hexadecimal }
 public enum SequenceEndMode { ByCount, ByEnd }
+public enum ColorValueFormat { Hex, Rgb, DecimalRgb, Bgr }
+
+[Flags]
+public enum PasswordCharKind
+{
+    Digits = 1,
+    Upper = 2,
+    Lower = 4,
+    Special = 8,
+    Custom = 16
+}
 
 public sealed class ScriptDocument : INotifyPropertyChanged
 {
     private string _name = "新脚本";
     private bool _isSelected;
+    private string _group = "未分组";
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -36,6 +48,13 @@ public sealed class ScriptDocument : INotifyPropertyChanged
     {
         get => _isSelected;
         set { _isSelected = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsSelected))); }
+    }
+
+    [Description("所属分组")]
+    public string Group
+    {
+        get => _group;
+        set { _group = string.IsNullOrWhiteSpace(value) ? "未分组" : value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Group))); }
     }
 
     public int RepeatCount { get; set; } = 1;
@@ -83,6 +102,9 @@ public sealed class KeyNameConverter : StringConverter
 [JsonDerivedType(typeof(GetItemCommand), "getitem")]
 [JsonDerivedType(typeof(WindowCommand), "window")]
 [JsonDerivedType(typeof(SequenceCommand), "sequence")]
+[JsonDerivedType(typeof(GetColorCommand), "getcolor")]
+[JsonDerivedType(typeof(PasswordCommand), "password")]
+[JsonDerivedType(typeof(TextSnippetCommand), "textsnippet")]
 [JsonDerivedType(typeof(StopCommand), "stop")]
 public abstract class ScriptCommand
 {
@@ -478,6 +500,72 @@ public sealed class SequenceCommand : ScriptCommand
 
     [Description("结果列表变量名，生成后可用 {{变量名[0]}} 提取。")]
     public string OutputVar { get; set; } = "seq";
+}
+
+/// <summary>读取屏幕指定坐标（或当前光标处）的颜色，按指定格式存入变量。</summary>
+public sealed class GetColorCommand : ScriptCommand
+{
+    [Description("为 True 时读取当前鼠标光标处的颜色，忽略 X/Y；为 False 时读取 X/Y 指定坐标。")]
+    public bool UseCursor { get; set; } = true;
+
+    [Description("取色点的屏幕 X 坐标（物理像素），支持 {{变量}} 与表达式；UseCursor=False 时生效。")]
+    public string X { get; set; } = "0";
+
+    [Description("取色点的屏幕 Y 坐标（物理像素），支持 {{变量}} 与表达式；UseCursor=False 时生效。")]
+    public string Y { get; set; } = "0";
+
+    [Description("输出格式：Hex=#RRGGBB；Rgb=R,G,B；DecimalRgb=十进制 RRGGBB；Bgr=0xBBGGRR 兼容 COLORREF。")]
+    public ColorValueFormat Format { get; set; } = ColorValueFormat.Hex;
+
+    [Description("保存颜色值的变量名，之后可用 {{变量名}} 引用，或用变量相等条件判断颜色。")]
+    public string OutputVar { get; set; } = "color";
+}
+
+/// <summary>生成随机密码列表：结果以 JSON 列表存入变量，可用 {{变量名[索引]}} 逐项引用。</summary>
+public sealed class PasswordCommand : ScriptCommand
+{
+    [Description("要包含的字符类型：Digits 数字、Upper 大写字母、Lower 小写字母、Special 特殊字符、Custom 自定义字符。属性面板中可勾选多项。")]
+    public PasswordCharKind CharKinds { get; set; } = PasswordCharKind.Digits | PasswordCharKind.Upper | PasswordCharKind.Lower;
+
+    [Description("CharKinds 勾选 Custom 时使用的自定义字符，例如：甲乙丙¥€。首尾空格会保留，重复字符自动去重。")]
+    public string CustomChars { get; set; } = "";
+
+    [Description("每个密码的长度，范围 4-128，超出范围自动收敛。")]
+    public int Length { get; set; } = 16;
+
+    [Description("一次生成的密码个数，范围 1-1000，超出范围自动收敛。")]
+    public int Count { get; set; } = 1;
+
+    [Description("是否从所有字符池中排除易混淆字符 0 O 1 l I 和竖线。")]
+    public bool ExcludeAmbiguous { get; set; }
+
+    [Description("是否让每个密码都至少包含一种选中的字符类型各 1 个；类型数量超过长度时会自动加长密码。")]
+    public bool EnsureEachType { get; set; } = true;
+
+    [Description("结果列表变量名，生成后可用 {{变量名[0]}} 取第 1 个密码、{{变量名[1]}} 取第 2 个，以此类推。")]
+    public string OutputVar { get; set; } = "passwords";
+}
+
+/// <summary>输出“常用文本片段”库中保存的文本内容到当前窗口。</summary>
+public sealed class TextSnippetCommand : ScriptCommand
+{
+    [Description("片段唯一 ID，由属性面板的“选择片段”自动填入；优先按 ID 查找，留空时按名称查找。")]
+    public string SnippetId { get; set; } = "";
+
+    [Description("片段名称快照，便于在树中识别；ID 找不到时按名称回退查找。")]
+    public string SnippetName { get; set; } = "常用文本";
+
+    [Description("片段分类快照，仅用于显示与记录。")]
+    public string Category { get; set; } = "常用";
+
+    [Description("片段内容快照：片段被删除或设置文件不可用时仍按此内容输出。")]
+    public string FallbackText { get; set; } = "";
+
+    [Description("输出方式：Unicode 兼容性最好；ScanCode 适合部分只认扫描码的输入框；Clipboard 先复制到剪贴板再粘贴。")]
+    public TextMethod Method { get; set; } = TextMethod.Unicode;
+
+    [Description("是否展开片段内容中的 {{变量}} 并清理变量值尾部空白，默认 True。")]
+    public bool TrimVariables { get; set; } = true;
 }
 
 public sealed class StopCommand : ScriptCommand { }

@@ -9,6 +9,11 @@ public sealed class AppSettings
     public string RunHotkey { get; set; } = "Ctrl+Alt+Shift+S";
     public string StopHotkey { get; set; } = "Ctrl+Alt+Shift+Q";
     public string MeasureHotkey { get; set; } = "Ctrl+Alt+Shift+M";
+    public string ColorHotkey { get; set; } = "Ctrl+Alt+Shift+C";
+    public List<string> ScriptGroups { get; set; } = new();
+    public List<CodeTemplate> CodeTemplates { get; set; } = new();
+    public List<TextSnippet> TextSnippets { get; set; } = new();
+    public List<string> TextSnippetCategories { get; set; } = new();
 
     private static string SettingsPath => AppPaths.SettingsPath;
 

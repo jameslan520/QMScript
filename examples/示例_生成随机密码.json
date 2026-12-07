@@ -1,0 +1,44 @@
+{
+  "name": "示例_生成随机密码",
+  "isSelected": false,
+  "group": "示例",
+  "repeatCount": 1,
+  "commands": [
+    {
+      "type": "password",
+      "charKinds": "Digits, Upper, Lower, Special",
+      "customChars": "",
+      "length": 16,
+      "count": 5,
+      "excludeAmbiguous": true,
+      "ensureEachType": true,
+      "outputVar": "passwords",
+      "id": "a7f2c6d84e1b4f0b9d3a5c7e2b8f1046",
+      "enabled": true,
+      "label": "生成 5 个 16 位随机密码",
+      "comment": ""
+    },
+    {
+      "type": "getitem",
+      "sourceVar": "passwords",
+      "path": "[0]",
+      "outputVar": "firstPassword",
+      "defaultValue": "",
+      "normalizeNumber": false,
+      "id": "c1e9b4a27d6f4c85a0b3d7e9f2c61584",
+      "enabled": true,
+      "label": "取第 1 个密码",
+      "comment": ""
+    },
+    {
+      "type": "text",
+      "value": "第一个密码：{{firstPassword}}",
+      "method": "Unicode",
+      "trimVariables": true,
+      "id": "6d8a0f3b25e74c1e9a6b8d0f2c475913",
+      "enabled": true,
+      "label": "输出第 1 个密码",
+      "comment": ""
+    }
+  ]
+}

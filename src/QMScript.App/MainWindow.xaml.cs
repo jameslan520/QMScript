@@ -1,10 +1,12 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using System.Windows.Forms;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -30,6 +32,7 @@ public partial class MainWindow : Window, IRunProgress
     private const int HotkeyRun = 2;
     private const int HotkeyStop = 3;
     private const int HotkeyMeasure = 4;
+    private const int HotkeyColor = 5;
 
     private sealed class BranchTag
     {
@@ -41,10 +44,21 @@ public partial class MainWindow : Window, IRunProgress
         public List<ScriptCommand> Commands { get; init; } = new();
     }
 
+    private const string Ungrouped = "未分组";
+    private const string ExampleGroup = "示例";
     private readonly ObservableCollection<ScriptDocument> _scripts = new();
+    private readonly ObservableCollection<object> _scriptRows = new();
+    private readonly HashSet<string> _collapsedGroups = new(StringComparer.OrdinalIgnoreCase);
+    private bool _syncingScriptList;
+    private bool _syncingGroup;
+    private bool _syncingFilter;
+    private bool _syncingTemplate;
+    private bool _syncingSnippet;
     private readonly InputRecorder _recorder = new();
     private readonly IFocusLocator _focusLocator = new FocusLocator();
     private readonly AppSettings _settings = AppSettings.Load();
+    private SnippetBundle _snippetBundle = UserLibrary.LoadSnippets();
+    private CodeTemplateBundle _templateBundle = UserLibrary.LoadTemplates();
     private readonly string _scriptsDir;
     private readonly HashSet<ScriptCommand> _multiSelected = new();
     private ScriptCommand? _selectionAnchor;
@@ -55,8 +69,12 @@ public partial class MainWindow : Window, IRunProgress
     private bool _syncingSelection;
     private RunStatusWindow? _statusWindow;
     private MouseMeasureWindow? _measureWindow;
+    private ColorPickerWindow? _colorPicker;
     private WindowPickerWindow? _windowPicker;
+    private PasswordGeneratorWindow? _passwordWindow;
     private readonly WindowManager _windowManager = new();
+    private readonly ScreenColorProbe _colorProbe = new();
+    private readonly TextSnippetProvider _snippetProvider;
     private int _runIndex;
     private int _runTotal;
     private ScriptDocument? _current;
@@ -73,6 +91,11 @@ public partial class MainWindow : Window, IRunProgress
     public MainWindow()
     {
         InitializeComponent();
+        _snippetProvider = new TextSnippetProvider(() => _snippetBundle.Snippets);
+        ScriptGroupBox.SelectionChanged += ScriptGroupBox_SelectionChanged;
+        GroupFilterBox.SelectionChanged += GroupFilterBox_SelectionChanged;
+        InlineTemplateBox.SelectionChanged += InlineTemplateBox_SelectionChanged;
+        SnippetPickerBox.SelectionChanged += SnippetPickerBox_SelectionChanged;
         // 初始尺寸不超过当前屏幕工作区，避免小屏幕上窗口内容被挤出可视范围
         var work = SystemParameters.WorkArea;
         double maxWidth = Math.Max(640, work.Width - 24);
@@ -105,11 +128,11 @@ public partial class MainWindow : Window, IRunProgress
     private void AboutMenuItem_Click(object sender, RoutedEventArgs e)
     {
         MessageBox.Show(
-            "QMScript 自动化助手\n\n" +
+            "键鼠精灵\n\n" +
             "Windows 平台宏 / 自动化工具：录制键盘鼠标、可视化编辑脚本、全局热键回放。\n\n" +
             "版本：1.0  绿色便携版 win-x64\n" +
             "脚本与设置全程本地保存，不联网。",
-            "关于 QMScript", MessageBoxButton.OK, MessageBoxImage.Information);
+            "关于键鼠精灵", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
     private void MeasureMenuItem_Click(object sender, RoutedEventArgs e)
@@ -124,6 +147,21 @@ public partial class MainWindow : Window, IRunProgress
         else
         {
             _measureWindow.Activate();
+        }
+    }
+
+    private void ColorPickerMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (_colorPicker == null || !_colorPicker.IsVisible)
+        {
+            _colorPicker = new ColorPickerWindow(_settings.ColorHotkey) { Owner = this };
+            _colorPicker.InsertRequested += ColorPicker_InsertRequested;
+            _colorPicker.Closed += (_, _) => _colorPicker = null;
+            _colorPicker.Show();
+        }
+        else
+        {
+            _colorPicker.Activate();
         }
     }
 
@@ -142,6 +180,28 @@ public partial class MainWindow : Window, IRunProgress
         }
     }
 
+    private void PasswordGeneratorMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (_passwordWindow == null || !_passwordWindow.IsVisible)
+        {
+            _passwordWindow = new PasswordGeneratorWindow { Owner = this };
+            _passwordWindow.Closed += (_, _) => _passwordWindow = null;
+            _passwordWindow.Show();
+        }
+        else
+        {
+            _passwordWindow.Activate();
+        }
+    }
+
+    private void ExitMenuItem_Click(object sender, RoutedEventArgs e) => ExitFromTray();
+
+    private void ColorPicker_InsertRequested(GetColorCommand command)
+    {
+        InsertCommandAtSelection(command);
+        SetStatus($"已插入取色命令：{Describe(command)}");
+    }
+
     private void WindowPicker_InsertRequested(WindowCommand command)
     {
         InsertCommandAtSelection(command);
@@ -156,6 +216,16 @@ public partial class MainWindow : Window, IRunProgress
             SetStatus($"鼠标测距已打开；当前光标位置已记为起点，按 {_settings.MeasureHotkey} 记录终点。");
         }
         _measureWindow?.CapturePoint();
+    }
+
+    private void OpenOrCaptureColor()
+    {
+        if (_colorPicker == null || !_colorPicker.IsVisible)
+        {
+            ColorPickerMenuItem_Click(this, new RoutedEventArgs());
+            SetStatus($"颜色拾取已打开；光标下的颜色已取样，按 {_settings.ColorHotkey} 可重新取样。");
+        }
+        _colorPicker?.Capture();
     }
 
     private void MeasureWindow_OffsetsReady(int dx, int dy)
@@ -199,12 +269,36 @@ public partial class MainWindow : Window, IRunProgress
         menu.Items.Add("退出", null, (_, _) => Dispatcher.Invoke(ExitFromTray));
         _tray = new NotifyIcon
         {
-            Icon = SystemIcons.Application,
-            Text = "QMScript 自动化助手",
+            Icon = LoadTrayIcon(),
+            Text = "键鼠精灵",
             Visible = true,
             ContextMenuStrip = menu
         };
         _tray.DoubleClick += (_, _) => Dispatcher.Invoke(ToggleWindow);
+    }
+
+    private static System.Drawing.Icon LoadTrayIcon()
+    {
+        try
+        {
+            using var stream = typeof(MainWindow).Assembly.GetManifestResourceStream("QMScript.AppIcon");
+            if (stream != null)
+                return new System.Drawing.Icon(stream);
+        }
+        catch { /* 资源不可用时回退到程序图标 */ }
+
+        try
+        {
+            var path = Environment.ProcessPath;
+            if (!string.IsNullOrEmpty(path))
+            {
+                var icon = System.Drawing.Icon.ExtractAssociatedIcon(path);
+                if (icon != null) return icon;
+            }
+        }
+        catch { /* 单文件进程可能不支持提取 */ }
+
+        return SystemIcons.Application;
     }
 
     private void ApplyHotkeys()
@@ -215,13 +309,14 @@ public partial class MainWindow : Window, IRunProgress
             [HotkeyRecord] = _settings.RecordHotkey,
             [HotkeyRun] = _settings.RunHotkey,
             [HotkeyStop] = _settings.StopHotkey,
-            [HotkeyMeasure] = _settings.MeasureHotkey
+            [HotkeyMeasure] = _settings.MeasureHotkey,
+            [HotkeyColor] = _settings.ColorHotkey
         };
         var failed = _hotkeys.RegisterAll(combos);
         RecordHotkeyBox.Text = _settings.RecordHotkey;
         RunHotkeyBox.Text = _settings.RunHotkey;
         StopHotkeyBox.Text = _settings.StopHotkey;
-        HotkeyHintText.Text = $"全局热键：{_settings.RecordHotkey} 录制 · {_settings.RunHotkey} 运行 · {_settings.StopHotkey} 停止 · {_settings.MeasureHotkey} 测距取点";
+        HotkeyHintText.Text = $"全局热键：{_settings.RecordHotkey} 录制 · {_settings.RunHotkey} 运行 · {_settings.StopHotkey} 停止 · {_settings.MeasureHotkey} 测距 · {_settings.ColorHotkey} 取色";
         HotkeyErrorText.Text = failed.Count > 0
             ? "注册失败，可能被其他软件占用：" + string.Join("、", failed.Values)
             : "";
@@ -249,6 +344,7 @@ public partial class MainWindow : Window, IRunProgress
             case HotkeyRun: _ = RunCheckedScriptsAsync(); break;
             case HotkeyStop: StopRun(); break;
             case HotkeyMeasure: OpenOrCaptureMeasure(); break;
+            case HotkeyColor: OpenOrCaptureColor(); break;
         }
     }
 
@@ -349,8 +445,8 @@ public partial class MainWindow : Window, IRunProgress
         SetRunBadge(true, $"运行中 0/{_runTotal}");
         if (_tray != null)
         {
-            _tray.Text = "QMScript 运行中";
-            _tray.Icon = SystemIcons.Warning;
+            _tray.Text = "键鼠精灵 运行中";
+            _tray.Icon = LoadTrayIcon();
         }
 
         try
@@ -364,7 +460,7 @@ public partial class MainWindow : Window, IRunProgress
                 _runIndex++;
                 SetRunBadge(true, $"运行中 {_runIndex}/{_runTotal}");
                 SetStatus($"正在运行：{document.Name}（{_runIndex}/{_runTotal}）");
-                var engine = new ScriptEngine(injector, probe, logger, this, focusLocator: _focusLocator, windowManager: _windowManager);
+                var engine = new ScriptEngine(injector, probe, logger, this, focusLocator: _focusLocator, windowManager: _windowManager, colorProbe: _colorProbe, textSnippetProvider: _snippetProvider);
                 var result = await engine.RunAsync(document, _runCts.Token).ConfigureAwait(true);
                 SetStatus($"脚本 {document.Name} 结束：{result.Message}；执行 {result.Executed} 步，用时 {result.ElapsedMs} ms。");
             }
@@ -384,8 +480,8 @@ public partial class MainWindow : Window, IRunProgress
             SetRunBadge(false, "");
             if (_tray != null)
             {
-                _tray.Text = "QMScript 自动化助手";
-                _tray.Icon = SystemIcons.Application;
+                _tray.Text = "键鼠精灵";
+                _tray.Icon = LoadTrayIcon();
             }
             // 运行结束后不再显示 / 激活主窗口，保持目标应用的最后执行状态，
             // 避免抢走焦点破坏脚本执行结果。需要操作主窗口时可通过托盘图标或热键唤出。
@@ -404,7 +500,7 @@ public partial class MainWindow : Window, IRunProgress
         Dispatcher.Invoke(() =>
         {
             _statusWindow?.Update(scriptName, executed, round, totalRounds);
-            if (_tray != null) _tray.Text = $"QMScript 运行中：{scriptName} · 第 {Math.Max(1, round)}/{totalRounds} 轮";
+            if (_tray != null) _tray.Text = $"键鼠精灵 运行中：{scriptName} · 第 {Math.Max(1, round)}/{totalRounds} 轮";
         });
     }
 
@@ -431,8 +527,14 @@ public partial class MainWindow : Window, IRunProgress
         {
             try
             {
-                var doc = ScriptSerializer.FromJson(File.ReadAllText(file));
-                if (doc != null) _scripts.Add(doc);
+                string json = File.ReadAllText(file);
+                var doc = ScriptSerializer.FromJson(json);
+                if (doc == null) continue;
+                // 旧版内置示例没有 group 字段，首次加载时归入“示例”分组（用户调整过的不覆盖）
+                if (!json.Contains("\"group\"", StringComparison.OrdinalIgnoreCase) &&
+                    Path.GetFileNameWithoutExtension(file).StartsWith("示例_", StringComparison.Ordinal))
+                    doc.Group = ExampleGroup;
+                _scripts.Add(doc);
             }
             catch { }
         }
@@ -441,6 +543,7 @@ public partial class MainWindow : Window, IRunProgress
             _scripts.Add(new ScriptDocument
             {
                 Name = "示例：批量录入",
+                Group = ExampleGroup,
                 IsSelected = true,
                 Commands = new List<ScriptCommand>
                 {
@@ -462,7 +565,7 @@ public partial class MainWindow : Window, IRunProgress
             });
             SaveScripts();
         }
-        ScriptList.ItemsSource = _scripts;
+        RefreshGroupBox();
     }
 
     private void SaveScripts()
@@ -550,6 +653,7 @@ public partial class MainWindow : Window, IRunProgress
     {
         PropertyGrid.SelectedObject = target;
         SyncCodeEditor(target as ScriptBlockCommand, updateVisibility: true);
+        SyncSnippetPicker(target as TextSnippetCommand, updateVisibility: true);
     }
 
     private void SyncCodeEditor(ScriptBlockCommand? block, bool updateVisibility = false)
@@ -562,6 +666,121 @@ public partial class MainWindow : Window, IRunProgress
             ? "（无）"
             : string.Join("、", (block!.InputVars ?? "").Split(new[] { ',', '，' }, StringSplitOptions.RemoveEmptyEntries).Select(s => s.Trim()).Where(s => s.Length > 0));
         _syncingCode = false;
+        RefreshInlineTemplates(block);
+    }
+
+    private void RefreshInlineTemplates(ScriptBlockCommand? block)
+    {
+        _syncingTemplate = true;
+        string lang = block?.Language == ScriptLanguage.CSharp ? "C#" : "JavaScript";
+        var items = new List<string> { "— 插入模板 —" };
+        foreach (var template in _templateBundle.Templates)
+        {
+            if (string.IsNullOrWhiteSpace(template.Name)) continue;
+            if (template.Language != "全部" && !string.Equals(template.Language, lang, StringComparison.OrdinalIgnoreCase)) continue;
+            items.Add(template.Name);
+        }
+        InlineTemplateBox.ItemsSource = items;
+        InlineTemplateBox.SelectedIndex = 0;
+        _syncingTemplate = false;
+    }
+
+    private void InlineTemplateBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_syncingTemplate || InlineTemplateBox.SelectedItem is not string name || name.StartsWith("—")) return;
+        var template = _templateBundle.Templates.FirstOrDefault(t => string.Equals(t.Name, name, StringComparison.Ordinal));
+        if (template == null) return;
+        int caret = CodeEditorBox.CaretIndex;
+        CodeEditorBox.Text = CodeEditorBox.Text.Insert(caret, template.Content);
+        CodeEditorBox.CaretIndex = Math.Min(caret + template.Content.Length, CodeEditorBox.Text.Length);
+        CodeEditorBox.Focus();
+        _syncingTemplate = true;
+        InlineTemplateBox.SelectedIndex = 0;
+        _syncingTemplate = false;
+        SetStatus($"已将自定义模板“{name}”插入到光标位置。");
+    }
+
+    private void ManageTemplatesButton_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new TemplateManagerWindow(_templateBundle.Templates) { Owner = this };
+        if (dialog.ShowDialog() != true) return;
+        _templateBundle = CodeTemplateBundle.Create(dialog.Templates);
+        UserLibrary.SaveTemplates(_templateBundle);
+        RefreshInlineTemplates(PropertyGrid.SelectedObject as ScriptBlockCommand);
+        SetStatus($"代码模板已保存到 {AppPaths.CodeTemplatesPath}（{dialog.Templates.Count} 个）。");
+    }
+
+    private void SyncSnippetPicker(TextSnippetCommand? snippet, bool updateVisibility = false)
+    {
+        _syncingSnippet = true;
+        if (updateVisibility)
+            SnippetPanel.Visibility = snippet == null ? Visibility.Collapsed : Visibility.Visible;
+
+        SnippetPickerBox.Items.Clear();
+        SnippetPickerBox.Items.Add(new ComboBoxItem { Content = "— 选择片段 —", Tag = null });
+        if (snippet != null)
+        {
+            foreach (var item in _snippetBundle.Snippets
+                         .OrderBy(s => s.Category, StringComparer.OrdinalIgnoreCase)
+                         .ThenBy(s => s.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                SnippetPickerBox.Items.Add(new ComboBoxItem
+                {
+                    Content = $"{item.Category}/{item.Name}",
+                    Tag = item
+                });
+            }
+        }
+
+        TextSnippet? current = null;
+        if (snippet != null)
+        {
+            current = _snippetBundle.Snippets.FirstOrDefault(s =>
+                !string.IsNullOrWhiteSpace(snippet.SnippetId) &&
+                string.Equals(s.Id, snippet.SnippetId, StringComparison.OrdinalIgnoreCase));
+            current ??= _snippetBundle.Snippets.FirstOrDefault(s =>
+                string.Equals(s.Name, snippet.SnippetName, StringComparison.OrdinalIgnoreCase));
+        }
+        ComboBoxItem? selected = SnippetPickerBox.Items.OfType<ComboBoxItem>()
+            .FirstOrDefault(i => i.Tag != null && ReferenceEquals(i.Tag, current));
+        SnippetPickerBox.SelectedItem = selected ?? SnippetPickerBox.Items[0];
+        _syncingSnippet = false;
+    }
+
+    private void SnippetPickerBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_syncingSnippet || SnippetPickerBox.SelectedItem is not ComboBoxItem item ||
+            item.Tag is not TextSnippet snippet) return;
+        if (PropertyGrid.SelectedObject is not TextSnippetCommand command) return;
+
+        _syncingSnippet = true;
+        command.SnippetId = snippet.Id;
+        command.SnippetName = snippet.Name;
+        command.Category = snippet.Category;
+        command.FallbackText = snippet.Content ?? "";
+        _syncingSnippet = false;
+
+        foreach (var treeItem in CommandItems())
+            if (treeItem.Tag is ScriptCommand c) treeItem.Header = Describe(c);
+        RefreshJson();
+        SaveScripts();
+        SetStatus($"已选择文本片段：{snippet.Category}/{snippet.Name}（内容已写入脚本快照）。");
+    }
+
+    private void RefreshSnippetPicker_Click(object sender, RoutedEventArgs e)
+    {
+        SyncSnippetPicker(PropertyGrid.SelectedObject as TextSnippetCommand);
+        SetStatus("常用文本片段列表已刷新。");
+    }
+
+    private void ManageSnippetsMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new TextSnippetManagerWindow(_snippetBundle.Snippets, _snippetBundle.Categories) { Owner = this };
+        if (dialog.ShowDialog() != true) return;
+        _snippetBundle = SnippetBundle.Create(dialog.Categories, dialog.Snippets);
+        UserLibrary.SaveSnippets(_snippetBundle);
+        SyncSnippetPicker(PropertyGrid.SelectedObject as TextSnippetCommand);
+        SetStatus($"常用文本片段已保存到 {AppPaths.TextSnippetsPath}（{dialog.Snippets.Count} 个片段，{dialog.Categories.Count} 个分类）。");
     }
 
     // 属性面板里的修改不会自动通知 WPF 树和 JSON 文本，这里统一同步
@@ -573,6 +792,7 @@ public partial class MainWindow : Window, IRunProgress
             if (item.Tag is ScriptCommand c) item.Header = Describe(c);
         }
         if (command is ScriptBlockCommand block) SyncCodeEditor(block);
+        if (command is TextSnippetCommand snippet) SyncSnippetPicker(snippet);
         RefreshJson();
         SaveScripts();
         string property = e.ChangedItem?.PropertyDescriptor?.Name ?? "属性";
@@ -621,6 +841,9 @@ public partial class MainWindow : Window, IRunProgress
             GetItemCommand g => $"提取 {g.SourceVar}[{g.Path}] → {g.OutputVar}",
             WindowCommand w => $"窗口 {w.Action}（{w.TargetKind}）",
             SequenceCommand s => $"序列 {s.Base} {s.Start} 步长{s.Step} → {s.OutputVar}" + (s.EndMode == SequenceEndMode.ByCount ? $" ×{s.Count}" : $" 至{s.EndValue}"),
+            GetColorCommand g => $"取色 {(g.UseCursor ? "当前光标" : $"({g.X},{g.Y})")} [{g.Format}] → {g.OutputVar}",
+            PasswordCommand p => $"密码 ×{p.Count} 长度{p.Length} [{p.CharKinds}] → {p.OutputVar}",
+            TextSnippetCommand s => $"片段 {s.Category}/{s.SnippetName} [{s.Method}]",
             StopCommand => "停止",
             _ => command.GetType().Name
         };
@@ -675,6 +898,9 @@ public partial class MainWindow : Window, IRunProgress
         19 => new GetItemCommand(),
         20 => new WindowCommand(),
         21 => new SequenceCommand(),
+        22 => new GetColorCommand(),
+        23 => new PasswordCommand(),
+        24 => new TextSnippetCommand(),
         _ => new StopCommand()
     };
 
@@ -1170,15 +1396,191 @@ public partial class MainWindow : Window, IRunProgress
         box.LostFocus += (_, _) => Commit();
     }
 
+    private IEnumerable<string> AllGroupNames()
+    {
+        var groups = new List<string>();
+        var custom = _settings.ScriptGroups.Where(g => !string.IsNullOrWhiteSpace(g) && g != Ungrouped)
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        // “示例”优先展示，其余自定义分组次之，“未分组”放最后
+        if (custom.Contains(ExampleGroup, StringComparer.OrdinalIgnoreCase) ||
+            _scripts.Any(s => string.Equals(s.Group, ExampleGroup, StringComparison.OrdinalIgnoreCase)))
+            groups.Add(ExampleGroup);
+        foreach (string g in custom)
+            if (!groups.Contains(g, StringComparer.OrdinalIgnoreCase)) groups.Add(g);
+        foreach (var script in _scripts)
+        {
+            string group = script.Group;
+            if (string.IsNullOrWhiteSpace(group) || group == Ungrouped) continue;
+            if (!groups.Contains(group, StringComparer.OrdinalIgnoreCase)) groups.Add(group);
+        }
+        if (!groups.Contains(Ungrouped, StringComparer.OrdinalIgnoreCase)) groups.Add(Ungrouped);
+        return groups;
+    }
+
+    /// <summary>把分组头与脚本铺平成列表项，空分组也会显示分组头。</summary>
+    private void RefreshScriptList()
+    {
+        _syncingScriptList = true;
+        string filter = GroupFilterBox.SelectedItem as string ?? "全部";
+        var selected = ScriptList.SelectedItems.Cast<object>().OfType<ScriptDocument>().ToList();
+
+        _scriptRows.Clear();
+        foreach (string group in AllGroupNames())
+        {
+            if (filter != "全部" && !string.Equals(group, filter, StringComparison.OrdinalIgnoreCase)) continue;
+            var scripts = _scripts.Where(s => string.Equals(s.Group, group, StringComparison.OrdinalIgnoreCase)).ToList();
+            bool expanded = !_collapsedGroups.Contains(group);
+            _scriptRows.Add(new ScriptGroupHeader { Name = group, Count = scripts.Count, IsExpanded = expanded });
+            if (expanded)
+                foreach (var script in scripts) _scriptRows.Add(script);
+        }
+        ScriptList.ItemsSource = _scriptRows;
+        foreach (var script in selected)
+            if (_scriptRows.Contains(script)) ScriptList.SelectedItems.Add(script);
+
+        _syncingScriptList = false;
+    }
+
+    private void RefreshGroupBox()
+    {
+        _syncingGroup = true;
+        _syncingFilter = true;
+        var groups = AllGroupNames().ToList();
+        string? previousFilter = GroupFilterBox.SelectedItem as string;
+
+        ScriptGroupBox.ItemsSource = groups;
+        ScriptGroupBox.SelectedItem = _current?.Group ?? Ungrouped;
+
+        var filters = new List<string> { "全部" };
+        filters.AddRange(groups);
+        GroupFilterBox.ItemsSource = filters;
+        GroupFilterBox.SelectedItem = filters.Contains(previousFilter ?? "", StringComparer.Ordinal)
+            ? previousFilter : "全部";
+
+        _syncingFilter = false;
+        _syncingGroup = false;
+        RefreshScriptList();
+    }
+
+    private void GroupFilterBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_syncingFilter) return;
+        RefreshScriptList();
+    }
+
+    private void GroupHeader_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not FrameworkElement element || element.DataContext is not ScriptGroupHeader header) return;
+        if (header.IsExpanded) _collapsedGroups.Add(header.Name);
+        else _collapsedGroups.Remove(header.Name);
+        RefreshScriptList();
+        e.Handled = true;
+    }
+
+    private List<ScriptDocument> SelectedScripts()
+    {
+        var scripts = ScriptList.SelectedItems.Cast<object>().OfType<ScriptDocument>().ToList();
+        if (scripts.Count == 0 && _current != null) scripts.Add(_current);
+        return scripts;
+    }
+
+    private void MoveScriptsToGroup(IEnumerable<ScriptDocument> scripts, string group)
+    {
+        if (string.IsNullOrWhiteSpace(group)) return;
+        int moved = 0;
+        foreach (var script in scripts.ToList())
+        {
+            if (string.Equals(script.Group, group, StringComparison.Ordinal)) continue;
+            script.Group = group;
+            moved++;
+        }
+        if (moved == 0) return;
+        SaveScripts();
+        RefreshGroupBox();
+        SetStatus($"已将 {moved} 个脚本移到分组“{group}”。");
+    }
+
+    private void ScriptGroupBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_syncingGroup || ScriptGroupBox.SelectedItem is not string group) return;
+        MoveScriptsToGroup(SelectedScripts(), group);
+    }
+
+    private void MoveToGroupButton_Click(object sender, RoutedEventArgs e)
+    {
+        string? group = ScriptGroupBox.SelectedItem as string;
+        if (group == null) return;
+        var scripts = SelectedScripts();
+        if (scripts.Count == 0) { SetStatus("请先选择脚本，再选择要移入的分组。"); return; }
+        MoveScriptsToGroup(scripts, group);
+    }
+
+    private void ScriptList_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        MoveToGroupMenu.Items.Clear();
+        foreach (string group in AllGroupNames())
+        {
+            var item = new System.Windows.Controls.MenuItem { Header = group, Tag = group };
+            item.Click += MoveScriptToGroupMenu_Click;
+            MoveToGroupMenu.Items.Add(item);
+        }
+    }
+
+    private void MoveScriptToGroupMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is System.Windows.Controls.MenuItem item && item.Tag is string group)
+            MoveScriptsToGroup(SelectedScripts(), group);
+    }
+
+    private void MoveToUngrouped_Click(object sender, RoutedEventArgs e)
+    {
+        MoveScriptsToGroup(SelectedScripts(), Ungrouped);
+    }
+
+    private void ManageGroupsButton_Click(object sender, RoutedEventArgs e)
+    {
+        var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var script in _scripts)
+        {
+            counts.TryGetValue(script.Group, out int n);
+            counts[script.Group] = n + 1;
+        }
+        var dialog = new GroupManagerWindow(_settings.ScriptGroups, counts) { Owner = this };
+        if (dialog.ShowDialog() != true) return;
+
+        foreach (var pair in dialog.Renames)
+        {
+            foreach (var script in _scripts)
+                if (string.Equals(script.Group, pair.Key, StringComparison.Ordinal)) script.Group = pair.Value;
+        }
+        foreach (string deleted in dialog.Deleted)
+        {
+            foreach (var script in _scripts)
+                if (string.Equals(script.Group, deleted, StringComparison.Ordinal)) script.Group = Ungrouped;
+        }
+        _settings.ScriptGroups = dialog.Groups;
+        _settings.Save();
+        SaveScripts();
+        RefreshGroupBox();
+        SetStatus($"分组已更新：{dialog.Groups.Count} 个自定义分组。");
+    }
+
     private void ScriptList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        var added = e.AddedItems.Cast<object>().FirstOrDefault();
+        if (_syncingScriptList) return;
+        // 分组标题行不参与选中
+        foreach (var header in ScriptList.SelectedItems.Cast<object>().OfType<ScriptGroupHeader>().ToList())
+            ScriptList.SelectedItems.Remove(header);
+
+        var added = e.AddedItems.Cast<object>().OfType<ScriptDocument>().FirstOrDefault()
+                    ?? ScriptList.SelectedItems.Cast<object>().OfType<ScriptDocument>().FirstOrDefault();
         if (ReferenceEquals(added, _current)) return;
-        _current = added as ScriptDocument;
+        _current = added;
         RepeatCountBox.Text = (_current?.RepeatCount ?? 1).ToString();
         ShowProperties(null);
         RefreshTree();
         RefreshJson();
+        RefreshGroupBox();
         if (_current != null) SetStatus($"正在编辑脚本：{_current.Name}");
     }
 
@@ -1230,9 +1632,11 @@ public partial class MainWindow : Window, IRunProgress
 
     private void NewScriptButton_Click(object sender, RoutedEventArgs e)
     {
-        var doc = new ScriptDocument { Name = $"新脚本 {_scripts.Count + 1}" };
+        string group = ScriptGroupBox.SelectedItem as string ?? Ungrouped;
+        var doc = new ScriptDocument { Name = $"新脚本 {_scripts.Count + 1}", Group = group };
         _scripts.Add(doc);
         SaveScripts();
+        RefreshScriptList();
         ScriptList.SelectedItem = doc;
         SetStatus($"已创建脚本：{doc.Name}");
     }
@@ -1248,7 +1652,7 @@ public partial class MainWindow : Window, IRunProgress
         catch { }
         _current.Name = dialog.ScriptName;
         SaveScripts();
-        ScriptList.Items.Refresh();
+        RefreshScriptList();
         RefreshJson();
         SetStatus($"脚本已重命名为：{_current.Name}");
     }
@@ -1289,7 +1693,7 @@ public partial class MainWindow : Window, IRunProgress
         var doc = ScriptSerializer.FromJson(json);
         if (doc == null)
         {
-            MessageBox.Show("剪贴板内容不是有效的 QMScript 脚本 JSON。", "粘贴失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show("剪贴板内容不是有效的键鼠精灵脚本 JSON。", "粘贴失败", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
         // 避免重名覆盖：同名时追加 "（副本）" 直到唯一
@@ -1302,8 +1706,10 @@ public partial class MainWindow : Window, IRunProgress
         }
         doc.Name = name;
         doc.IsSelected = false;
+        doc.Group = Ungrouped;
         _scripts.Add(doc);
         SaveScripts();
+        RefreshScriptList();
         ScriptList.SelectedItem = doc;
         SetStatus($"已粘贴脚本：{doc.Name}（{doc.Commands.Count} 条命令）。");
     }
@@ -1317,6 +1723,7 @@ public partial class MainWindow : Window, IRunProgress
         try { File.Delete(Path.Combine(_scriptsDir, safe + ".json")); }
         catch { }
         _current = null;
+        RefreshScriptList();
         RefreshTree();
         RefreshJson();
         SaveScripts();
@@ -1393,6 +1800,8 @@ public partial class MainWindow : Window, IRunProgress
         _settings.RunHotkey = "Ctrl+Alt+Shift+S";
         _settings.StopHotkey = "Ctrl+Alt+Shift+Q";
         _settings.MeasureHotkey = "Ctrl+Alt+Shift+M";
+        _settings.ColorHotkey = "Ctrl+Alt+Shift+C";
+        _settings.ScriptGroups = new();
         _settings.Save();
         ApplyHotkeys();
 
@@ -1423,7 +1832,7 @@ public partial class MainWindow : Window, IRunProgress
         _scripts.Clear();
         _current = null;
         LoadScripts();
-        ScriptList.Items.Refresh();
+        RefreshScriptList();
         RefreshTree();
         RefreshJson();
         if (ScriptList.Items.Count > 0) ScriptList.SelectedIndex = 0;
@@ -1627,8 +2036,19 @@ public partial class MainWindow : Window, IRunProgress
     private void CleanupOnExit()
     {
         _runCts?.Cancel();
+        CSharpScriptRunner.KillAllWorkers();
         _statusWindow?.Close();
         _statusWindow = null;
+        _helpWindow?.Close();
+        _helpWindow = null;
+        _measureWindow?.Close();
+        _measureWindow = null;
+        _colorPicker?.Close();
+        _colorPicker = null;
+        _windowPicker?.Close();
+        _windowPicker = null;
+        _passwordWindow?.Close();
+        _passwordWindow = null;
         _foregroundTimer?.Stop();
         _hotkeys?.Dispose();
         _recorder.Dispose();

@@ -7,7 +7,7 @@ using System.Windows.Forms;
 namespace QMScript.Launcher
 {
     /// <summary>
-    /// QMScript 启动器：基于 .NET Framework 4.8（Windows 10/11 系统自带），不依赖 .NET 10 运行时。
+    /// 键鼠精灵启动器：基于 .NET Framework 4.8（Windows 10/11 系统自带），不依赖 .NET 10 运行时。
     /// 负责检测 .NET 10 桌面运行时、提示安装并唤起运行时安装包、启动主程序。
     /// </summary>
     internal static class Program
@@ -30,11 +30,11 @@ namespace QMScript.Launcher
         private static void LaunchApp(string[] args)
         {
             string root = AppDomain.CurrentDomain.BaseDirectory;
-            string exe = Path.Combine(root, "App", "QMScript.App.exe");
+            string exe = Path.Combine(root, "App", "键鼠精灵.exe");
             if (!File.Exists(exe))
             {
-                MessageBox.Show("未找到主程序：App\\QMScript.App.exe\r\n请确认压缩包已完整解压。",
-                    "QMScript", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("未找到主程序：App\\键鼠精灵.exe\r\n请确认压缩包已完整解压。",
+                    "键鼠精灵", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 
@@ -51,7 +51,7 @@ namespace QMScript.Launcher
             }
             catch (Exception ex)
             {
-                MessageBox.Show("启动主程序失败：" + ex.Message, "QMScript", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("启动主程序失败：" + ex.Message, "键鼠精灵", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
     }
@@ -125,7 +125,7 @@ namespace QMScript.Launcher
         public MissingRuntimeForm(string[] args)
         {
             _args = args ?? Array.Empty<string>();
-            Text = "QMScript - 缺少 .NET 运行时";
+            Text = "键鼠精灵 - 缺少 .NET 运行时";
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
@@ -137,7 +137,7 @@ namespace QMScript.Launcher
             {
                 Left = 24, Top = 22, Width = 456, Height = 66,
                 Text = "未检测到 .NET 10 桌面运行时（Microsoft.WindowsDesktop.App 10.x）。\r\n" +
-                       "QMScript 需要该运行时才能启动。安装包已随绿色版一同提供，点击下方按钮即可打开安装界面。",
+                       "键鼠精灵需要该运行时才能启动。安装包已随绿色版一同提供，点击下方按钮即可打开安装界面。",
                 Font = new System.Drawing.Font("Microsoft YaHei", 10f)
             };
             Controls.Add(intro);
@@ -193,13 +193,13 @@ namespace QMScript.Launcher
                     {
                         UseShellExecute = true
                     });
-                    MessageBox.Show("已打开 .NET 10 下载页面。请下载并安装 Desktop Runtime (x64)，安装完成后重新双击 QMScript.exe。",
-                        "QMScript", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show("已打开 .NET 10 下载页面。请下载并安装 Desktop Runtime (x64)，安装完成后重新双击 键鼠精灵.exe。",
+                        "键鼠精灵", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
                 catch (Exception ex)
                 {
                     MessageBox.Show("打开下载页面失败：" + ex.Message + "\r\n请手动访问 https://dotnet.microsoft.com/download/dotnet/10.0",
-                        "QMScript", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        "键鼠精灵", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
                 return;
             }
@@ -213,15 +213,15 @@ namespace QMScript.Launcher
                     UseShellExecute = true
                 };
                 Process.Start(psi);
-                MessageBox.Show("已打开 .NET 10 运行时安装界面。\r\n安装完成后请重新双击本程序启动 QMScript。",
-                    "QMScript", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show("已打开 .NET 10 运行时安装界面。\r\n安装完成后请重新双击本程序启动键鼠精灵。",
+                    "键鼠精灵", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
                 // 安装完成后，若运行时已就绪则直接启动主程序
                 if (RuntimeDetector.HasWindowsDesktop10())
                 {
                     Close();
                     string root = AppDomain.CurrentDomain.BaseDirectory;
-                    string exe = Path.Combine(root, "App", "QMScript.App.exe");
+                    string exe = Path.Combine(root, "App", "键鼠精灵.exe");
                     if (File.Exists(exe))
                     {
                         var appPsi = new ProcessStartInfo(exe)
@@ -238,7 +238,7 @@ namespace QMScript.Launcher
             catch (Exception ex)
             {
                 MessageBox.Show("启动运行时安装包失败：" + ex.Message + "\r\n请手动进入 RuntimeSetup 目录运行安装包。",
-                    "QMScript", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    "键鼠精灵", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
     }

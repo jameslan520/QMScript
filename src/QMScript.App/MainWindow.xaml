@@ -3,20 +3,31 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:wf="clr-namespace:System.Windows.Forms;assembly=System.Windows.Forms"
         xmlns:wfi="clr-namespace:System.Windows.Forms.Integration;assembly=WindowsFormsIntegration"
-        Title="QMScript 自动化助手" Height="720" Width="1120" MinHeight="520" MinWidth="900"
+        xmlns:local="clr-namespace:QMScript.App"
+        xmlns:core="clr-namespace:QMScript.Core;assembly=QMScript.Core"
+        Title="键鼠精灵" Height="720" Width="1120" MinHeight="520" MinWidth="900"
         >
     <DockPanel>
         <Menu DockPanel.Dock="Top">
+            <MenuItem Header="文件">
+                <MenuItem Header="退出" Click="ExitMenuItem_Click" ToolTip="完全退出程序并关闭托盘图标"/>
+            </MenuItem>
             <MenuItem Header="工具">
                 <MenuItem Header="鼠标测距" Click="MeasureMenuItem_Click"/>
-                <MenuItem Header="获取窗口句柄" Click="WindowPickerMenuItem_Click"/>
+                <MenuItem Header="颜色拾取" Click="ColorPickerMenuItem_Click"/>
+                <MenuItem Header="获取窗口句柄（含子控件）" Click="WindowPickerMenuItem_Click"/>
+                <MenuItem Header="随机密码生成" Click="PasswordGeneratorMenuItem_Click"/>
+                <Separator/>
+                <MenuItem Header="代码模板管理" Click="ManageTemplatesButton_Click"/>
+                <MenuItem Header="常用文本片段管理" Click="ManageSnippetsMenuItem_Click"
+                          ToolTip="按分类保存常用文本，供“常用文本片段”脚本命令调用"/>
             </MenuItem>
             <MenuItem Header="帮助">
                 <MenuItem Header="使用帮助" Click="HelpMenuItem_Click"/>
                 <Separator/>
                 <MenuItem Header="恢复默认设置" Click="RestoreDefaultsMenuItem_Click"
                           ToolTip="恢复默认全局热键、内置示例脚本与使用说明文本"/>
-                <MenuItem Header="关于 QMScript" Click="AboutMenuItem_Click"/>
+                <MenuItem Header="关于键鼠精灵" Click="AboutMenuItem_Click"/>
             </MenuItem>
         </Menu>
         <Grid Margin="10">
@@ -41,18 +52,58 @@
                         ToolTip="从剪贴板导入脚本（作为新脚本）"/>
                 <Button x:Name="SaveButton" Content="保存" MinWidth="52" Margin="0,0,4,4" Click="SaveButton_Click"
                         ToolTip="保存当前脚本（脚本自动保存到数据目录，绿色版为程序目录 Data 文件夹）"/>
+                <Button x:Name="ManageGroupsButton" Content="分组管理" MinWidth="72" Margin="0,0,4,4" Click="ManageGroupsButton_Click"
+                        ToolTip="新增、重命名或删除脚本分组"/>
+                <Button x:Name="ManageSnippetsButton" Content="片段管理" MinWidth="72" Margin="0,0,4,4" Click="ManageSnippetsMenuItem_Click"
+                        ToolTip="按分类管理常用文本片段"/>
             </WrapPanel>
-            <TextBlock DockPanel.Dock="Top" Text="脚本列表" Margin="4,0,0,4" Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"/>
-            <ListBox x:Name="ScriptList" SelectionChanged="ScriptList_SelectionChanged">
-                <ListBox.ItemContainerStyle>
-                    <Style TargetType="ListBoxItem">
-                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-                        <Setter Property="Padding" Value="2,2"/>
-                    </Style>
-                </ListBox.ItemContainerStyle>
-                <ListBox.ItemTemplate>
-                    <DataTemplate>
-                        <Grid Margin="2,2">
+            <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                <TextBlock Text="查看" VerticalAlignment="Center" Margin="2,0,4,0" FontSize="12"
+                           Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"/>
+                <ComboBox x:Name="GroupFilterBox" Width="82" Margin="0,0,8,0"
+                          ToolTip="筛选脚本列表，包括暂无脚本的分组"/>
+                <TextBlock Text="归属" VerticalAlignment="Center" Margin="0,0,4,0" FontSize="12"
+                           Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"/>
+                <ComboBox x:Name="ScriptGroupBox" Width="82" Margin="0,0,4,0"
+                          ToolTip="切换当前脚本所属分组"/>
+                <Button Content="移入" Padding="6,1" Margin="4,0,0,0" Click="MoveToGroupButton_Click"
+                        ToolTip="把选中的脚本移到“归属”下拉框所选分组"/>
+            </WrapPanel>
+            <TextBlock DockPanel.Dock="Top" Text="脚本列表（Ctrl/Shift 多选 · 右键移组）" Margin="4,0,0,4" FontSize="12"
+                       Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"/>
+            <ListBox x:Name="ScriptList" SelectionMode="Extended" SelectionChanged="ScriptList_SelectionChanged"
+                     ContextMenuOpening="ScriptList_ContextMenuOpening">
+                <ListBox.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem x:Name="MoveToGroupMenu" Header="移到分组"/>
+                        <MenuItem Header="移到未分组" Click="MoveToUngrouped_Click"/>
+                    </ContextMenu>
+                </ListBox.ContextMenu>
+                <ListBox.Resources>
+                    <DataTemplate DataType="{x:Type local:ScriptGroupHeader}">
+                        <StackPanel Orientation="Horizontal" Margin="2,4,2,2" Background="Transparent"
+                                    PreviewMouseLeftButtonDown="GroupHeader_PreviewMouseLeftButtonDown"
+                                    ToolTip="点击展开或折叠该分组">
+                            <Path Fill="{DynamicResource {x:Static SystemColors.ControlTextBrushKey}}"
+                                  Margin="2,5,4,0" VerticalAlignment="Top">
+                                <Path.Style>
+                                    <Style TargetType="Path">
+                                        <Setter Property="Data" Value="M 0 0 L 8 0 L 4 4 Z"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsExpanded}" Value="False">
+                                                <Setter Property="Data" Value="M 0 0 L 4 4 L 0 8 Z"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Path.Style>
+                            </Path>
+                            <TextBlock Text="{Binding Name}" FontWeight="Bold" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding Count, StringFormat=（{0}）}" Margin="6,0,0,0" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"/>
+                        </StackPanel>
+                    </DataTemplate>
+                    <DataTemplate DataType="{x:Type core:ScriptDocument}">
+                        <Grid Margin="16,2,2,2">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
@@ -67,7 +118,13 @@
                                        ToolTip="点击切换到该脚本进行编辑"/>
                         </Grid>
                     </DataTemplate>
-                </ListBox.ItemTemplate>
+                </ListBox.Resources>
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                        <Setter Property="Padding" Value="2,2"/>
+                    </Style>
+                </ListBox.ItemContainerStyle>
             </ListBox>
         </DockPanel>
 
@@ -105,6 +162,9 @@
                     <ComboBoxItem Content="提取元素"/>
                     <ComboBoxItem Content="窗口操作"/>
                     <ComboBoxItem Content="生成序列"/>
+                    <ComboBoxItem Content="取色"/>
+                    <ComboBoxItem Content="生成密码"/>
+                    <ComboBoxItem Content="常用文本片段"/>
                     <ComboBoxItem Content="停止"/>
                 </ComboBox>
                 <Button x:Name="AddCommandButton" Content="添加命令" Click="AddCommandButton_Click"/>
@@ -210,7 +270,8 @@
         <GroupBox Grid.Column="2" Header="命令属性" Margin="10,0,0,0">
             <Grid>
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="*" MinHeight="180"/>
+                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
                 <wfi:WindowsFormsHost x:Name="PropertyHost" Grid.Row="0">
@@ -220,25 +281,48 @@
                 <Grid x:Name="CodeEditorPanel" Grid.Row="1" Visibility="Collapsed" Margin="0,6,0,0">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="150"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="140"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
-                    <DockPanel Grid.Row="0" Margin="0,0,0,4">
-                        <Button x:Name="ExpandCodeButton" Content="放大编辑" DockPanel.Dock="Right"
-                                Margin="8,0,0,0" Padding="8,2" Click="ExpandCodeButton_Click"
+                    <TextBlock Grid.Row="0" Text="脚本代码（表达式或 return 的值作为结果）" FontSize="11"
+                               Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"
+                               Margin="0,0,0,3"/>
+                    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,4">
+                        <ComboBox x:Name="InlineTemplateBox" Width="108" Height="24" Margin="0,0,4,0"
+                                  ToolTip="选择自定义模板，插入到当前光标位置"/>
+                        <Button x:Name="ManageTemplatesButton" Content="模板管理" Height="24" Padding="6,2"
+                                Margin="4,0,0,0" Click="ManageTemplatesButton_Click"
+                                ToolTip="新增、编辑或删除自定义代码模板"/>
+                        <Button x:Name="ExpandCodeButton" Content="放大编辑" Height="24" Padding="6,2"
+                                Margin="4,0,0,0" Click="ExpandCodeButton_Click"
                                 ToolTip="在大窗口中编辑脚本块代码"/>
-                        <TextBlock Text="脚本代码（最后一行表达式或 return 的值作为结果）" FontSize="12"
-                                   Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"
-                                   VerticalAlignment="Center" TextWrapping="Wrap"/>
-                    </DockPanel>
-                    <TextBox x:Name="CodeEditorBox" Grid.Row="1" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"
+                    </StackPanel>
+                    <TextBox x:Name="CodeEditorBox" Grid.Row="2" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"
                              HorizontalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="13"
                              TextWrapping="NoWrap" TextChanged="CodeEditorBox_TextChanged"/>
-                    <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,4,0,0">
-                        <TextBlock Text="可用变量：" FontSize="12" VerticalAlignment="Center"/>
-                        <TextBlock x:Name="CodeVarsHint" FontSize="12" Foreground="#FF1F4E79" TextWrapping="Wrap"
-                                   VerticalAlignment="Center"/>
+                    <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,4,0,0">
+                        <TextBlock Text="可用变量：" FontSize="11" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="CodeVarsHint" FontSize="11" Foreground="#FF1F4E79" TextWrapping="Wrap"
+                                   MaxWidth="260" VerticalAlignment="Center"/>
                     </StackPanel>
+                </Grid>
+
+                <Grid x:Name="SnippetPanel" Grid.Row="2" Visibility="Collapsed" Margin="0,6,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="20"/>
+                        <RowDefinition Height="28"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.Row="0" Text="选择保存的文本片段，运行时按当前输出方式录入。"
+                               FontSize="11" Foreground="#FF666666" Margin="0,0,0,2"/>
+                    <DockPanel Grid.Row="1" Margin="0,2,0,0">
+                        <Button DockPanel.Dock="Right" Content="刷新" Height="24" Padding="6,2" Margin="4,0,0,0"
+                                Click="RefreshSnippetPicker_Click" ToolTip="重新读取片段库"/>
+                        <Button DockPanel.Dock="Right" Content="管理" Height="24" Padding="6,2" Margin="4,0,0,0"
+                                Click="ManageSnippetsMenuItem_Click" ToolTip="打开常用文本片段管理窗口"/>
+                        <ComboBox x:Name="SnippetPickerBox" Height="24"
+                                  ToolTip="按分类列出已保存的常用文本片段"/>
+                    </DockPanel>
                 </Grid>
             </Grid>
         </GroupBox>

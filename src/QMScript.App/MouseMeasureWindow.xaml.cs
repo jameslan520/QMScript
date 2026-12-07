@@ -17,6 +17,10 @@ public partial class MouseMeasureWindow : Window
     public MouseMeasureWindow(string hotkey)
     {
         InitializeComponent();
+        // SystemParameters.WorkArea 已经是设备无关单位，直接用于高 DPI 限幅。
+        var area = SystemParameters.WorkArea;
+        MaxHeight = Math.Max(240, area.Height - 80);
+        MaxWidth = Math.Max(360, area.Width - 40);
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
         _timer.Tick += (_, _) => RefreshCursor();
         _timer.Start();

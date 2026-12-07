@@ -6,8 +6,9 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>disable</Nullable>
     <LangVersion>latest</LangVersion>
-    <AssemblyName>QMScript</AssemblyName>
+    <AssemblyName>键鼠精灵</AssemblyName>
     <RootNamespace>QMScript.Launcher</RootNamespace>
+    <ApplicationIcon>..\QMScript.App\Resources\AppIcon.ico</ApplicationIcon>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
     <Deterministic>true</Deterministic>
   </PropertyGroup>

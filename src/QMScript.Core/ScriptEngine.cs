@@ -45,6 +45,19 @@ public interface IFocusLocator
     bool TryGetFocusPoint(FocusMoveMode mode, int timeoutMs, out int x, out int y);
 }
 
+/// <summary>读取屏幕像素颜色（由 Windows GDI 实现）。</summary>
+public interface IColorProbe
+{
+    (int R, int G, int B) GetPixel(int x, int y);
+    (int R, int G, int B) GetCursorPixel();
+}
+
+/// <summary>按 ID 或名称从用户保存的“常用文本片段”库中取出内容。</summary>
+public interface ITextSnippetProvider
+{
+    string? Resolve(string id, string name);
+}
+
 public interface IRunLogger
 {
     void Log(string message);
@@ -71,6 +84,8 @@ public sealed class ScriptEngine
     private readonly IRunProgress? _progress;
     private readonly IFocusLocator? _focusLocator;
     private readonly IWindowManager? _windowManager;
+    private readonly IColorProbe? _colorProbe;
+    private readonly ITextSnippetProvider? _textSnippetProvider;
     private readonly Dictionary<string, string> _variables = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<ScriptLanguage, IScriptBlockRunner> _runners;
     private int _executed;
@@ -80,7 +95,8 @@ public sealed class ScriptEngine
 
     public ScriptEngine(IInputInjector injector, IEnvironmentProbe probe, IRunLogger logger,
         IRunProgress? progress = null, IEnumerable<IScriptBlockRunner>? runners = null,
-        IFocusLocator? focusLocator = null, IWindowManager? windowManager = null)
+        IFocusLocator? focusLocator = null, IWindowManager? windowManager = null,
+        IColorProbe? colorProbe = null, ITextSnippetProvider? textSnippetProvider = null)
     {
         _injector = injector;
         _probe = probe;
@@ -88,6 +104,8 @@ public sealed class ScriptEngine
         _progress = progress;
         _focusLocator = focusLocator;
         _windowManager = windowManager;
+        _colorProbe = colorProbe;
+        _textSnippetProvider = textSnippetProvider;
         _runners = (runners ?? new IScriptBlockRunner[]
         {
             new JavaScriptScriptRunner(),
@@ -186,6 +204,9 @@ public sealed class ScriptEngine
                 break;
             case TextCommand text:
                 _injector.TypeText(StringEvaluator.Concat(text.Value, GetVar, text.TrimVariables), text.Method);
+                break;
+            case TextSnippetCommand snippet:
+                ExecuteTextSnippet(snippet);
                 break;
             case MouseCommand mouse:
                 _injector.Mouse(mouse);
@@ -293,6 +314,12 @@ public sealed class ScriptEngine
                 break;
             case SequenceCommand sequence:
                 ExecuteSequence(sequence);
+                break;
+            case GetColorCommand getColor:
+                ExecuteGetColor(getColor);
+                break;
+            case PasswordCommand password:
+                ExecuteGeneratePassword(password);
                 break;
             case StopCommand:
                 return FlowSignal.Stop();
@@ -417,6 +444,89 @@ public sealed class ScriptEngine
         catch (Exception ex)
         {
             _logger.Log($"序列 {command.OutputVar} 生成失败：{ex.Message}");
+        }
+    }
+
+    private void ExecuteTextSnippet(TextSnippetCommand command)
+    {
+        string? content = _textSnippetProvider?.Resolve(command.SnippetId, command.SnippetName);
+        bool fromLibrary = content != null;
+        if (!fromLibrary)
+        {
+            content = command.FallbackText ?? "";
+            if (content.Length == 0)
+            {
+                _logger.Log($"文本片段 [{command.Category}/{command.SnippetName}] 未找到，且脚本内没有内容快照，已跳过。");
+                return;
+            }
+        }
+
+        string text = StringEvaluator.Concat(content, GetVar, command.TrimVariables);
+        _injector.TypeText(text, command.Method);
+        _logger.Log($"文本片段 [{command.Category}/{command.SnippetName}] 已输出（{(fromLibrary ? "片段库" : "脚本快照")}，{command.Method}）：\"{Truncate(text)}\"");
+    }
+
+    private void ExecuteGeneratePassword(PasswordCommand command)
+    {
+        try
+        {
+            var options = new PasswordOptions
+            {
+                Kinds = command.CharKinds,
+                CustomChars = StringEvaluator.Concat(command.CustomChars ?? "", GetVar, false),
+                Length = command.Length,
+                Count = command.Count,
+                ExcludeAmbiguous = command.ExcludeAmbiguous,
+                EnsureEachType = command.EnsureEachType
+            };
+            string[] passwords = PasswordGenerator.Generate(options, out int effectiveLength);
+            if (!string.IsNullOrEmpty(command.OutputVar))
+                _variables[command.OutputVar] = DataValues.BuildList(passwords, DataElementType.String);
+            string preview = string.Join(", ", passwords.Take(3));
+            _logger.Log($"密码 {command.OutputVar} 已生成 {passwords.Length} 个（长度 {effectiveLength}，类型 {options.Kinds}）：{preview}{(passwords.Length > 3 ? " …" : "")}");
+        }
+        catch (Exception ex)
+        {
+            _logger.Log($"密码 {command.OutputVar} 生成失败：{ex.Message}");
+        }
+    }
+
+    private void ExecuteGetColor(GetColorCommand command)
+    {
+        if (_colorProbe == null)
+        {
+            _logger.Log($"取色 {command.OutputVar} 失败：当前环境不支持屏幕取色。");
+            return;
+        }
+        try
+        {
+            int x = 0, y = 0;
+            (int R, int G, int B) pixel;
+            if (command.UseCursor)
+            {
+                pixel = _colorProbe.GetCursorPixel();
+            }
+            else
+            {
+                x = (int)Math.Round(ExpressionEvaluator.EvaluateNumber(command.X, GetVar));
+                y = (int)Math.Round(ExpressionEvaluator.EvaluateNumber(command.Y, GetVar));
+                pixel = _colorProbe.GetPixel(x, y);
+            }
+            var (r, g, b) = pixel;
+            string value = command.Format switch
+            {
+                ColorValueFormat.Rgb => $"{r},{g},{b}",
+                ColorValueFormat.DecimalRgb => (r * 65536 + g * 256 + b).ToString(CultureInfo.InvariantCulture),
+                ColorValueFormat.Bgr => (b * 65536 + g * 256 + r).ToString(CultureInfo.InvariantCulture),
+                _ => $"#{r:X2}{g:X2}{b:X2}"
+            };
+            _variables[command.OutputVar] = value;
+            string where = command.UseCursor ? "当前光标" : $"({x},{y})";
+            _logger.Log($"取色 {where} = #{r:X2}{g:X2}{b:X2}，已写入变量 {command.OutputVar} = {value}");
+        }
+        catch (Exception ex)
+        {
+            _logger.Log($"取色 {command.OutputVar} 失败：{ex.Message}");
         }
     }
 

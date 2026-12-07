@@ -1,0 +1,90 @@
+{
+  "name": "示例_代码块读取文件",
+  "isSelected": false,
+  "group": "示例",
+  "repeatCount": 1,
+  "commands": [
+    {
+      "type": "concat",
+      "name": "txtPath",
+      "template": "C:\\QMScript\\示例数据\\names.txt",
+      "trimValues": false,
+      "id": "4b5c6d7e8f901234567890a",
+      "enabled": true,
+      "label": "文本文件完整路径（请改为自己的路径）",
+      "comment": "可先用记事建一个 names.txt，每行一个姓名。"
+    },
+    {
+      "type": "concat",
+      "name": "csvPath",
+      "template": "C:\\QMScript\\示例数据\\data.csv",
+      "trimValues": false,
+      "id": "5c6d7e8f901234567890ab",
+      "enabled": true,
+      "label": "CSV 文件完整路径（请改为自己的路径）",
+      "comment": "CSV 内容示例：姓名,城市\n张三,上海\n李四,北京"
+    },
+    {
+      "type": "scriptblock",
+      "language": "CSharp",
+      "code": "try {\n    var lines = System.IO.File.ReadAllLines(txtPath, System.Text.Encoding.UTF8);\n    return lines.Length + \" 行：\" + lines[0];\n} catch (System.Exception ex) {\n    return \"读取失败：\" + ex.Message;\n}",
+      "inputVars": "txtPath",
+      "outputVar": "txtResult",
+      "timeoutMs": 5000,
+      "id": "6d7e8f901234567890abc",
+      "enabled": true,
+      "label": "C# 读取文本文档并取第一行",
+      "comment": "JS 沙箱不支持读文件；读文件请用 C# 代码块，或内置的“读取文本”命令。"
+    },
+    {
+      "type": "scriptblock",
+      "language": "CSharp",
+      "code": "try {\n    var lines = System.IO.File.ReadAllLines(csvPath, System.Text.Encoding.UTF8);\n    var opts = new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };\n    var names = lines.Skip(1).Select(l => l.Split(',')[0]).ToArray();\n    return System.Text.Json.JsonSerializer.Serialize(names, opts);\n} catch (System.Exception ex) {\n    return \"[]\";\n}",
+      "inputVars": "csvPath",
+      "outputVar": "csvJson",
+      "timeoutMs": 5000,
+      "id": "7e8f901234567890abcd",
+      "enabled": true,
+      "label": "C# 读取 CSV 并输出 JSON 列表",
+      "comment": "结果可用 {{csvJson[0]}} 取第一个姓名。带引号或逗号转义的 CSV 建议改用内置“读取CSV”命令。"
+    },
+    {
+      "type": "text",
+      "value": "文本文件：{{txtResult}}",
+      "method": "Unicode",
+      "trimVariables": true,
+      "id": "8f901234567890abcde",
+      "enabled": true,
+      "label": "输出文本读取结果",
+      "comment": ""
+    },
+    {
+      "type": "key",
+      "key": "Enter",
+      "action": "Press",
+      "id": "901234567890abcdef",
+      "enabled": true,
+      "label": "",
+      "comment": ""
+    },
+    {
+      "type": "text",
+      "value": "CSV姓名列表：{{csvJson}}",
+      "method": "Unicode",
+      "trimVariables": true,
+      "id": "01234567890abcdef0",
+      "enabled": true,
+      "label": "输出 CSV 读取结果",
+      "comment": ""
+    },
+    {
+      "type": "key",
+      "key": "Enter",
+      "action": "Press",
+      "id": "1234567890abcdef01",
+      "enabled": true,
+      "label": "",
+      "comment": ""
+    }
+  ]
+}

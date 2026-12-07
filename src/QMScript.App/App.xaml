@@ -1,8 +1,13 @@
 <Application x:Class="QMScript.App.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:QMScript.App"
              ShutdownMode="OnExplicitShutdown">
     <Application.Resources>
+        <local:AppIconSource x:Key="AppIconSource"/>
+        <Style TargetType="Window">
+            <Setter Property="Icon" Value="{Binding Icon, Source={StaticResource AppIconSource}}"/>
+        </Style>
         <Style TargetType="Button">
             <Setter Property="Padding" Value="10,4"/>
             <Setter Property="Margin" Value="4,2"/>

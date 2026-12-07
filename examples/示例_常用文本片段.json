@@ -1,0 +1,31 @@
+{
+  "name": "示例_常用文本片段",
+  "isSelected": false,
+  "group": "示例",
+  "repeatCount": 1,
+  "commands": [
+    {
+      "type": "concat",
+      "name": "name",
+      "template": "张三",
+      "trimValues": false,
+      "id": "3f9a1c7e5b2d4a86b0c7d9e1f3a56248",
+      "enabled": true,
+      "label": "设置姓名变量（字符串拼接）",
+      "comment": ""
+    },
+    {
+      "type": "textsnippet",
+      "snippetId": "",
+      "snippetName": "示例问候语",
+      "category": "示例",
+      "fallbackText": "您好，{{name}}！欢迎使用键鼠精灵。",
+      "method": "Unicode",
+      "trimVariables": true,
+      "id": "b8e4d2a17c6f4b90a3d5e7c1f2b84609",
+      "enabled": true,
+      "label": "输出常用文本片段（示例快照）",
+      "comment": "可在“工具 → 常用文本片段管理”中新建同名片段；命中片段库后优先使用库中内容。"
+    }
+  ]
+}

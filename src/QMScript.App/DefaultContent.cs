@@ -48,6 +48,6 @@ public static class DefaultContent
             }
         }
         catch { }
-        return "QMScript 使用说明：菜单“帮助 → 使用帮助”查看完整帮助。";
+        return "键鼠精灵使用说明：菜单“帮助 → 使用帮助”查看完整帮助。";
     }
 }

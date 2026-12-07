@@ -39,6 +39,12 @@ public static class AppPaths
 
     public static string SettingsPath => Path.Combine(DataRoot, "settings.json");
 
+    /// <summary>常用文本片段独立存储文件（明文 JSON，避免大量内容撑大 settings.json）。</summary>
+    public static string TextSnippetsPath => Path.Combine(DataRoot, "TextSnippets.json");
+
+    /// <summary>自定义代码模板独立存储文件（明文 JSON）。</summary>
+    public static string CodeTemplatesPath => Path.Combine(DataRoot, "CodeTemplates.json");
+
     public static void EnsureDirectories()
     {
         Directory.CreateDirectory(ScriptsDir);

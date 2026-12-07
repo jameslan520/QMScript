@@ -6,9 +6,11 @@
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <ApplicationIcon />
+    <AssemblyName>键鼠精灵</AssemblyName>
+    <ApplicationIcon>Resources\AppIcon.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Resources\AppIcon.ico" LogicalName="QMScript.AppIcon" />
     <ProjectReference Include="..\QMScript.Core\QMScript.Core.csproj" />
     <ProjectReference Include="..\QMScript.Native\QMScript.Native.csproj" />
   </ItemGroup>

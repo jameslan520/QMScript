@@ -18,7 +18,7 @@ src/
 | --- | --- | --- |
 | QMScript.App | `net10.0-windows` | WPF + WinForms（`PropertyGrid`、`NotifyIcon`） |
 | QMScript.Core | `net10.0` | Jint 4.18.2、Roslyn 4.14.0、Basic.Reference.Assemblies.Net100 |
-| QMScript.Native | `net10.0-windows` | Win32 P/Invoke、`Interop.UIAutomationClient` 10.19041.0（焦点定位），`AllowUnsafeBlocks` |
+| QMScript.Native | `net10.0-windows` | Win32 P/Invoke、`Interop.UIAutomationClient` 10.19041.0（焦点定位）、GDI 取色，`AllowUnsafeBlocks` |
 | QMScript.Launcher | `net48` | Microsoft.NETFramework.ReferenceAssemblies |
 
 ## 2. 开发环境准备
@@ -50,9 +50,9 @@ dotnet run --project src/QMScript.App/QMScript.App.csproj
 
 ```text
 publish/green/
-├── QMScript.exe                 启动器（net48）
+├── 键鼠精灵.exe                 启动器（net48）
 ├── App/
-│   └── QMScript.App.exe         框架依赖单文件主程序
+│   └── 键鼠精灵.exe             框架依赖单文件主程序
 ├── Data/Scripts/                示例脚本
 ├── RuntimeSetup/                可选：本地测试用的运行时安装包（不进入仓库与 GitHub Release）
 ├── portable                     便携模式标记（程序实际检测此文件）
@@ -77,14 +77,14 @@ dotnet publish src/QMScript.Launcher/QMScript.Launcher.csproj \
 #    （GitHub Release 资产不复制 RuntimeSetup）
 # 4. 删除 App 目录下的 .pdb
 # 5. 打包；发布到 GitHub 时可改用不含 RuntimeSetup 的目录
-Compress-Archive -Path publish\green\* -DestinationPath dist\QMScript_绿色版_win-x64.zip -Force
+Compress-Archive -Path publish\green\* -DestinationPath dist\键鼠精灵_绿色版_win-x64.zip -Force
 ```
 
 注意事项：
 
 - 框架依赖发布不支持单文件压缩，不要添加压缩相关参数。
-- 发布前需确保没有正在运行的 `QMScript.App.exe` 占用目标文件。
-- `App/QMScript.App.exe` 同时充当 C# 脚本 worker：以 `--script-worker` 启动时不创建 WPF 窗口，直接从 stdin 读取 JSON 请求并向 stdout 写回 JSON 响应。
+- 发布前需确保没有正在运行的 `键鼠精灵.exe` 占用目标文件。
+- `App/键鼠精灵.exe` 同时充当 C# 脚本 worker：以 `--script-worker` 启动时不创建 WPF 窗口，直接从 stdin 读取 JSON 请求并向 stdout 写回 JSON 响应。
 - 启动器会先查找 `RuntimeSetup/windowsdesktop-runtime-10.*-win-x64.exe`；若不存在，则显示“打开运行时下载页面”按钮并跳转到微软官网。GitHub Release 发布的压缩包不包含 `RuntimeSetup` 目录。
 
 ## 5. 运行生命周期
@@ -106,7 +106,11 @@ Compress-Archive -Path publish\green\* -DestinationPath dist\QMScript_绿色版_
 - 找到：数据位于 `<portable 根目录>/Data/`：
   - `Data/Scripts/*.json`：脚本文档。
   - `Data/settings.json`：热键等设置。
+  - `Data/TextSnippets.json`：常用文本片段库（独立文件）。
+  - `Data/CodeTemplates.json`：自定义代码模板库（独立文件）。
 - 未找到：数据位于 `%AppData%\QMScript\`。
+
+`AppSettings` 还保存 `ScriptGroups`（脚本分组名列表）与 `CodeTemplates`（自定义代码模板：名称/适用语言/内容）；`ScriptDocument.Group` 随脚本 JSON 一起持久化。脚本列表不再依赖 `ICollectionView` 分组，而是用 `ScriptGroupHeader` + `ScriptDocument` 铺平成 `ObservableCollection<object>`：`RefreshScriptList()` 为每个分组（含空分组）生成标题行，标题行点击折叠/展开，折叠状态保存在 `_collapsedGroups`；列表支持 `SelectionMode="Extended"`，移组操作作用于所有选中脚本。旧版示例 JSON 缺少 `group` 字段时首次加载归入“示例”，新版 10 个示例文件已直接带 `"group": "示例"`。
 
 `AppSettings` 保存三组热键，默认值：
 
@@ -116,6 +120,7 @@ Compress-Archive -Path publish\green\* -DestinationPath dist\QMScript_绿色版_
 | 运行 | `Ctrl+Alt+Shift+S` |
 | 停止 | `Ctrl+Alt+Shift+Q` |
 | 测距取点 | `Ctrl+Alt+Shift+M` |
+| 屏幕取色 | `Ctrl+Alt+Shift+C` |
 
 菜单“帮助 → 恢复默认设置”会把上述热键重置为默认值，并从程序集内置资源重新生成示例脚本与根目录“使用说明.txt”。内置内容由 `App/DefaultContent.cs` 读取，示例脚本通过 `QMScript.App.csproj` 的 `EmbeddedResource`（LogicalName 前缀 `QMScript.Examples.`）嵌入，使用说明为 `QMScript.UsageText`。新增示例时直接把 JSON 放入 `examples/` 即可，编译时自动嵌入；恢复时按文件名写回 `Data/Scripts/`，不删除用户自建脚本。
 
@@ -156,7 +161,16 @@ Compress-Archive -Path publish\green\* -DestinationPath dist\QMScript_绿色版_
 | `getitem` | `GetItemCommand` | `SourceVar`、`Path`（可含 `{{变量}}`）、`OutputVar`、`DefaultValue`、`NormalizeNumber` |
 | `window` | `WindowCommand` | `Action`、`TargetKind`、`Handle/Keyword`、`X/Y/Width/Height`、`ContinueOnError` |
 | `sequence` | `SequenceCommand` | `Base`（Decimal/Octal/Hexadecimal）、`Start`、`Step`、`EndMode`（ByCount/ByEnd）、`Count/EndValue`、`Prefix/Suffix`、`UppercaseHex`、`OutputVar` |
+| `getcolor` | `GetColorCommand` | `UseCursor`、`X/Y`、`Format`（Hex/Rgb/DecimalRgb/Bgr）、`OutputVar` |
+| `password` | `PasswordCommand` | `CharKinds`（Digits/Upper/Lower/Special/Custom 可多选）、`CustomChars`、`Length`、`Count`、`ExcludeAmbiguous`、`EnsureEachType`、`OutputVar` |
+| `textsnippet` | `TextSnippetCommand` | `SnippetId`、`SnippetName`、`Category`、`FallbackText`、`Method`、`TrimVariables` |
 | `stop` | `StopCommand` | 无 |
+
+随机密码工具窗口与 `password` 命令共用 `Core/PasswordGenerator.cs` 中的字符池、密码学安全随机与洗牌逻辑；`Length` 收敛到 4-128，`Count` 收敛到 1-1000，结果以 JSON 列表写入 `OutputVar`。
+
+常用文本片段库保存在独立文件 `AppPaths.TextSnippetsPath`（`Data/TextSnippets.json`），由 `App/UserLibrary.cs` 统一读写；首次运行若该文件不存在，会自动从旧 `settings.json` 的 `TextSnippets/TextSnippetCategories` 迁移一次，并清空旧字段回写，避免设置文件膨胀。`App/TextSnippetProvider.cs` 实现 Core 的 `ITextSnippetProvider` 并注入 `ScriptEngine`，通过委托读取独立库，管理窗口修改后立即生效。`textsnippet` 命令优先按 ID、再按名称读取库中内容；未命中时使用命令内 `FallbackText` 快照，保证脚本可独立运行。
+
+自定义代码模板库保存在独立文件 `AppPaths.CodeTemplatesPath`（`Data/CodeTemplates.json`），同样由 `UserLibrary` 读写并在首次运行时从旧 `settings.json.CodeTemplates` 迁移。
 
 所有 JSON 应通过 `ScriptSerializer.ToJson` / `FromJson` 生成或解析。手写 JSON 时请确保 `type` 字段位于对象属性前部，否则 .NET 10 的多态反序列化可能失败。
 
@@ -185,6 +199,14 @@ Compress-Archive -Path publish\green\* -DestinationPath dist\QMScript_绿色版_
 - 变量可写成 `{{i}}` 或 `i`；结果用不变文化格式化，整数不带小数。
 - `StringEvaluator.Concat` 将模板中的 `{{变量}}` 替换为变量值；默认 `TrimEnd()` 清理尾部空白，可通过 `TrimVariables` / `TrimValues` 关闭。
 
+### 文本片段库与迁移格式
+
+- 数据保存在 `AppPaths.TextSnippetsPath`：绿色版为程序目录下 `Data/TextSnippets.json`，否则为 `%AppData%\QMScript\TextSnippets.json`。`App/UserLibrary.cs` 负责读写，首次运行从旧 `settings.json` 迁移；恢复默认设置不会清除片段。
+- `TextSnippet` 含 `Id/Category/Name/Content`；`TextSnippetProvider` 按 ID 优先、名称回退解析，向 Core 的 `ITextSnippetProvider` 提供内容。
+- `SnippetBundle`（App/TextSnippet.cs）是批量迁移格式：`Version/Categories/Snippets`。`ToJson()` 用 `WriteIndented` + `UnsafeRelaxedJsonEscaping` 输出中文不转义的明文 JSON；`TryParse` 补齐缺失的 Id / 分类 / 名称，并把片段所属分类并入分类列表。
+- 管理窗口支持整库批量导出 / 导入与剪贴板明文复制 / 导入。批量导入使用 `OpenFileDialog.Multiselect = true`，一次选择多个 JSON 文件后由 `ApplyImports(IEnumerable<string>)` 统一解析合并；导入可选“替换全部”或“按 Id 合并”。代码模板库同理（`CodeTemplateBundle` / `ApplyImports`，按名称合并）。文件对话框使用 `Microsoft.Win32.OpenFileDialog/SaveFileDialog`，因项目同时引用 WinForms，必须用显式 using 别名消除 CS0104。
+- 属性面板的片段选择区用 `DockPanel`：按钮 `DockPanel.Dock="Right"`，`ComboBox` 填充剩余宽度，避免固定 Width 在窄列里把按钮挤出可视区。
+
 ### 结构化变量与路径语法
 
 - 变量表仍是 `Dictionary<string,string>`（`OrdinalIgnoreCase`）。列表 / 二维数组 / 字典以 JSON 文本存入普通变量，保持与全部命令及脚本块的兼容。
@@ -199,7 +221,8 @@ Compress-Archive -Path publish\green\* -DestinationPath dist\QMScript_绿色版_
 - `HotkeyManager` 封装 `RegisterHotKey` / `UnregisterHotKey`，`HandleMessage` 根据 `wParam` 触发对应回调。
 - `ForegroundTracker` 记录最近一个非自身前台窗口，供运行时“锁定目标窗口”使用；`EnsureTargetForeground()` 在回放前尝试恢复该窗口。
 - `InputRecorder` 使用 `WH_KEYBOARD_LL` 与 `WH_MOUSE_LL` 钩子录制事件，最多缓存 20000 条；连续 3 个以上字母/数字会被合并为 `text` 命令，短于 30ms 的间隔不会生成 `delay`。
-- `WindowManager` 实现 `IWindowManager`：`EnumWindows` 枚举可见顶层窗口、`WindowFromPoint` 点选拾取句柄、`SetForegroundWindow` 激活、`PostMessage(WM_CLOSE)` 关闭、`ShowWindow` 最小化/最大化/还原/隐藏/显示、`MoveWindow` 移动调整大小。支持按句柄（十进制或 0x 十六进制）、标题包含、进程名包含定位。工具窗口 `WindowPickerWindow` 提供列表选择、鼠标拾取、复制句柄与插入窗口操作命令。
+- `WindowManager` 实现 `IWindowManager`：`EnumWindows` 枚举可见顶层窗口、`EnumChildWindows` + `GetParent` 递归构建子控件树、`WindowFromPoint` 点选拾取最深层句柄、`SetForegroundWindow` 激活、`PostMessage(WM_CLOSE)` 关闭、`ShowWindow` 最小化/最大化/还原/隐藏/显示、`MoveWindow` 移动调整大小。支持按句柄（十进制或 0x 十六进制）、标题包含、进程名包含定位。工具窗口 `WindowPickerWindow` 提供树形展示、展开/折叠、筛选、鼠标拾取、复制句柄/类名与插入窗口操作命令。激活子句柄时通过 `GetAncestor(GA_ROOT)` 提升到根窗口，且不调用 `SW_SHOWNORMAL`，避免破坏最大化状态。
+- `ScreenColorProbe` 实现 `IColorProbe`：用 `GetDC`/`GetPixel` 读取物理屏幕像素颜色，`GetCursorPixel` 读取光标处颜色；`GetColorCommand` 支持 Hex/Rgb/DecimalRgb/Bgr 四种格式并写入变量。`ColorPickerWindow` 使用 GDI `CopyFromScreen` 生成 9×9 放大预览，并以 80ms 定时器轮询光标位置实现实时跟随；鼠标悬停在工具窗口上（`IsMouseOver`）时冻结颜色，便于复制。`GroupManagerWindow` 管理脚本分组，`TemplateManagerWindow` 管理自定义代码模板；代码编辑器通过下拉框在光标处插入模板。`PasswordGeneratorWindow` 用 `RandomNumberGenerator.GetInt32` 从数字/大写/小写/特殊/自定义字符池取样并 Fisher-Yates 洗牌，支持长度、排除易混淆字符与每种类型至少一个。
 
 ## 10. 嵌入脚本块
 
@@ -218,6 +241,8 @@ __run();
 
 - `InputVars` 中的变量按字符串注入；`a + b` 是字符串拼接，需 `parseInt(a) + parseInt(b)` 才做数值加法。
 - 代码块中的 `{{变量}}` 不会被替换；如需要变量值，请通过 `InputVars` 注入。
+- 列表 / 二维数组 / 字典变量以 JSON 文本存入变量表，注入后需 `JSON.parse` 解析、`JSON.stringify` 写回；Jint 内置 `JSON` 对象可用，但不暴露文件系统与 CLR 类型，读文件请用 C# 代码块或内置 `readtext` / `readcsv` 命令。
+- 变量名必须出现在 `InputVars` 中，否则脚本作用域里没有该变量。
 
 ### C#
 
@@ -226,7 +251,9 @@ __run();
 - 代码被包成静态方法 `Run()`，预置 `using System; using System.Linq; using System.Text; using System.Collections.Generic;`。
 - 用户代码不能写 `using` 或 `class` 声明；建议显式 `return`。
 - 使用 Roslyn `CSharpCompilation` 直接编译到内存，引用来自 `Basic.Reference.Assemblies.Net90.References.All`，避免单文件发布下程序集无物理路径的问题。
-- 超时后主进程强制 Kill 子进程，防止死循环卡死界面；脚本块异常写日志，不中断主脚本。
+- 引用集包含 `System.Text.Json` 与 `System.IO`，但用户代码不能写 `using`，需用全限定名：`System.Text.Json.JsonDocument.Parse(x)` 解析结构化变量，`System.IO.File.ReadAllLines(path, System.Text.Encoding.UTF8)` 直接读取文本文件 / CSV。
+- `JsonSerializer.Serialize` 默认把中文转义为 `\uXXXX`（JSON 合法，`DataValues.GetByPath` 可正确还原）；需保留中文字面时传 `new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }`。
+- 超时后主进程强制 Kill 子进程，防止死循环卡死界面；脚本块异常写日志，不中断主脚本。`CSharpScriptRunner` 用静态 `ActiveWorkers` 跟踪正在运行的 worker，菜单“文件 → 退出”调用 `KillAllWorkers()` 保证无残留子进程。
 
 ## 11. 新增一种命令
 
@@ -253,4 +280,6 @@ __run();
 - **C# 脚本编译失败**：代码应写在方法体内，不要包含 `using` 或 `class`；变量名为合法 C# 标识符才会注入。
 - **中文乱码**：C# worker 的 stdin/stdout 必须使用原始 UTF-8 流；不要改回 `Console.In` / `Console.Out` 默认编码。
 - **XAML 解析异常**：XAML 属性值中的 `{` 需要 `{}` 转义；元素文本内容里的 `{` 可直接写；代码块中的 `<=` 要写成 `&lt;=`。
-- **发布时文件被占用**：先结束所有 `QMScript.App.exe` 测试进程，包括托盘驻留实例。
+- **控件事件导致启动闪退**：XAML 里给 `IsChecked` 等属性绑定事件时，事件可能在 `InitializeComponent()` 期间、其他字段尚未赋值前触发，造成空引用；此类事件请在 `InitializeComponent()` 之后再绑定。
+- **右侧属性面板被挤没**：`DockPanel` 中 `DockPanel.Dock="Right"` 的控件会先占用宽度，若剩下的 `TextBlock` 开 `TextWrapping="Wrap"`，窄列下会换成几十行，把 `Auto` 行撑高并让 `PropertyGrid` 所在 `*` 行高度归零。模板/按钮应放在独立的 `StackPanel` 行，且给属性宿主行设置 `MinHeight`。
+- **发布时文件被占用**：先结束所有 `键鼠精灵.exe` 测试进程，包括托盘驻留实例。

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Reflection;
 using System.Text;
@@ -81,6 +82,7 @@ public sealed class ScriptWorkerResponse
 /// </summary>
 public sealed class CSharpScriptRunner : IScriptBlockRunner
 {
+    private static readonly ConcurrentDictionary<int, Process> ActiveWorkers = new();
     private readonly string? _exePathOverride;
 
     public CSharpScriptRunner(string? exePathOverride = null) => _exePathOverride = exePathOverride;
@@ -120,6 +122,7 @@ public sealed class CSharpScriptRunner : IScriptBlockRunner
         try
         {
             if (!process.Start()) throw new InvalidOperationException("无法启动 C# 脚本进程。");
+            ActiveWorkers[process.Id] = process;
             process.StandardInput.Write(json);
             process.StandardInput.Close();
 
@@ -146,7 +149,18 @@ public sealed class CSharpScriptRunner : IScriptBlockRunner
         finally
         {
             if (!process.HasExited) TryKill(process);
+            ActiveWorkers.TryRemove(process.Id, out _);
         }
+    }
+
+    /// <summary>彻底退出时终止所有仍在运行的 C# 脚本 worker 进程。</summary>
+    public static void KillAllWorkers()
+    {
+        foreach (var process in ActiveWorkers.Values)
+        {
+            try { if (!process.HasExited) TryKill(process); } catch { }
+        }
+        ActiveWorkers.Clear();
     }
 
     private static void TryKill(Process process)

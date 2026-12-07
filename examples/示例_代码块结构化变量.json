@@ -1,0 +1,117 @@
+{
+  "name": "示例_代码块结构化变量",
+  "isSelected": false,
+  "group": "示例",
+  "repeatCount": 1,
+  "commands": [
+    {
+      "type": "concat",
+      "name": "list",
+      "template": "[\"张三\",\"李四\",\"王五\"]",
+      "trimValues": false,
+      "id": "a1b2c3d4e5f60718293a4b5c6d7e8f90",
+      "enabled": true,
+      "label": "准备列表变量（JSON 数组）",
+      "comment": "结构化变量在变量表里是 JSON 字符串，代码块里要解析后才能按元素读取。"
+    },
+    {
+      "type": "concat",
+      "name": "dict",
+      "template": "{\"name\":\"张三\",\"city\":\"上海\"}",
+      "trimValues": false,
+      "id": "b2c3d4e5f60718293a4b5c6d7e8f901",
+      "enabled": true,
+      "label": "准备字典变量（JSON 对象）",
+      "comment": ""
+    },
+    {
+      "type": "concat",
+      "name": "rows",
+      "template": "[[\"姓名\",\"分数\"],[\"张三\",\"90\"]]",
+      "trimValues": false,
+      "id": "c3d4e5f60718293a4b5c6d7e8f9012",
+      "enabled": true,
+      "label": "准备二维数组变量（JSON 嵌套数组）",
+      "comment": ""
+    },
+    {
+      "type": "scriptblock",
+      "language": "JavaScript",
+      "code": "var a = JSON.parse(list);\nreturn a[1] + '|' + a.length;",
+      "inputVars": "list",
+      "outputVar": "jsList",
+      "timeoutMs": 2000,
+      "id": "d4e5f60718293a4b5c6d7e8f90123",
+      "enabled": true,
+      "label": "JS 解析列表：取第 2 个元素和长度",
+      "comment": "结果应为 李四|3"
+    },
+    {
+      "type": "scriptblock",
+      "language": "JavaScript",
+      "code": "var d = JSON.parse(dict);\nreturn d.name + '-' + d.city;",
+      "inputVars": "dict",
+      "outputVar": "jsDict",
+      "timeoutMs": 2000,
+      "id": "e5f60718293a4b5c6d7e8f901234",
+      "enabled": true,
+      "label": "JS 解析字典：按字段名读取",
+      "comment": "结果应为 张三-上海"
+    },
+    {
+      "type": "scriptblock",
+      "language": "JavaScript",
+      "code": "var r = JSON.parse(rows);\nreturn r[1][0] + ':' + r[1][1];",
+      "inputVars": "rows",
+      "outputVar": "jsRows",
+      "timeoutMs": 2000,
+      "id": "f60718293a4b5c6d7e8f9012345",
+      "enabled": true,
+      "label": "JS 解析二维数组：按行、列读取",
+      "comment": "结果应为 张三:90"
+    },
+    {
+      "type": "scriptblock",
+      "language": "JavaScript",
+      "code": "var a = JSON.parse(list);\na.push('赵六');\nreturn JSON.stringify(a);",
+      "inputVars": "list",
+      "outputVar": "jsNewList",
+      "timeoutMs": 2000,
+      "id": "0718293a4b5c6d7e8f90123456",
+      "enabled": true,
+      "label": "JS 输出 JSON 列表到新变量",
+      "comment": "结果可用 {{jsNewList[3]}} 取出第 4 个元素。"
+    },
+    {
+      "type": "scriptblock",
+      "language": "CSharp",
+      "code": "var doc = System.Text.Json.JsonDocument.Parse(list);\nreturn doc.RootElement[1].GetString() + \"|\" + doc.RootElement.GetArrayLength();",
+      "inputVars": "list",
+      "outputVar": "csList",
+      "timeoutMs": 5000,
+      "id": "18293a4b5c6d7e8f901234567",
+      "enabled": true,
+      "label": "C# 用 System.Text.Json 解析列表",
+      "comment": "结果应为 李四|3"
+    },
+    {
+      "type": "text",
+      "value": "JS列表={{jsList}} 字典={{jsDict}} 二维数组={{jsRows}} C#列表={{csList}}",
+      "method": "Unicode",
+      "trimVariables": true,
+      "id": "293a4b5c6d7e8f9012345678",
+      "enabled": true,
+      "label": "输出各代码块计算结果",
+      "comment": ""
+    },
+    {
+      "type": "key",
+      "key": "Enter",
+      "action": "Press",
+      "id": "3a4b5c6d7e8f90123456789",
+      "enabled": true,
+      "label": "",
+      "comment": ""
+    }
+  ]
+}

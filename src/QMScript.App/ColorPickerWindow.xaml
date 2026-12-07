@@ -1,0 +1,57 @@
+<Window x:Class="QMScript.App.ColorPickerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="颜色拾取" Width="460" MinWidth="400" SizeToContent="Height"
+        ResizeMode="CanResize" WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False" Topmost="True">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="16">
+            <TextBlock Text="屏幕颜色拾取" FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
+            <TextBlock x:Name="HotkeyText" FontSize="12" Foreground="#FF666666" TextWrapping="Wrap" Margin="0,0,0,8"/>
+            <CheckBox x:Name="LiveCheck" Content="实时跟随鼠标（移到本窗口上会锁定当前颜色）" IsChecked="True"
+                      Margin="0,0,0,12" FontSize="12"/>
+
+            <Grid Margin="0,0,0,12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" Margin="0,0,16,0" HorizontalAlignment="Center">
+                    <Border x:Name="PreviewBorder" Width="110" Height="110" Background="#FF000000"
+                            BorderBrush="#FF666666" BorderThickness="1"/>
+                    <TextBlock Text="当前颜色" HorizontalAlignment="Center" FontSize="11"
+                               Foreground="#FF666666" Margin="0,4,0,0"/>
+                </StackPanel>
+                <Grid Grid.Column="1" Width="180" Height="180" HorizontalAlignment="Left">
+                    <Image x:Name="ZoomImage" Width="180" Height="180" Stretch="Fill"
+                           RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+                    <Border Width="20" Height="20" BorderBrush="#FFFF0000" BorderThickness="2"
+                            HorizontalAlignment="Center" VerticalAlignment="Center"
+                            IsHitTestVisible="True"/>
+                </Grid>
+            </Grid>
+
+            <TextBlock x:Name="PositionText" Text="取色位置：—" FontFamily="Consolas"
+                       FontSize="13" Margin="0,0,0,8"/>
+
+            <Border Background="#FFF7F7F7" BorderBrush="#FFDDDDDD" BorderThickness="1"
+                    Padding="10" Margin="0,0,0,12">
+                <StackPanel>
+                    <TextBlock x:Name="HexText" Text="HEX：—" FontFamily="Consolas"
+                               FontSize="16" FontWeight="Bold" Foreground="#FF1F4E79" Margin="0,0,0,4"/>
+                    <TextBlock x:Name="RgbText" Text="RGB：—" FontFamily="Consolas" Margin="0,0,0,4"/>
+                    <TextBlock x:Name="DecimalText" Text="十进制 RRGGBB：—" FontFamily="Consolas" Margin="0,0,0,4"/>
+                    <TextBlock x:Name="BgrText" Text="BGR(COLORREF)：—" FontFamily="Consolas"/>
+                </StackPanel>
+            </Border>
+
+            <WrapPanel>
+                <Button Content="重新取色" Click="Capture_Click" MinWidth="90" Margin="0,0,6,6"/>
+                <Button Content="复制 HEX" Click="CopyHex_Click" MinWidth="90" Margin="0,0,6,6"/>
+                <Button Content="复制 RGB" Click="CopyRgb_Click" MinWidth="90" Margin="0,0,6,6"/>
+                <Button Content="插入取色命令" Click="Insert_Click" MinWidth="120" Margin="0,0,6,6"/>
+                <Button Content="关闭" Click="Close_Click" MinWidth="60" Margin="0,0,6,6"/>
+            </WrapPanel>
+        </StackPanel>
+    </ScrollViewer>
+</Window>

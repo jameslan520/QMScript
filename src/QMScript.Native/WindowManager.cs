@@ -14,6 +14,7 @@ public sealed class WindowManager : IWindowManager
     private const int SW_HIDE = 0;
     private const int SW_SHOWNORMAL = 1;
     private const int SW_SHOWMINIMIZED = 2;
+    private const uint GA_ROOT = 2;
     private const int SW_MAXIMIZE = 3;
     private const int SW_RESTORE = 9;
     private const uint WM_CLOSE = 0x0010;
@@ -22,9 +23,12 @@ public sealed class WindowManager : IWindowManager
     {
         try
         {
-            if (IsIconic(handle)) ShowWindow(handle, SW_RESTORE);
-            ShowWindow(handle, SW_SHOWNORMAL);
-            return SetForegroundWindow(handle);
+            // 子窗口句柄不能直接置前台，先提升到根窗口；且不调用 SW_SHOWNORMAL，
+            // 避免把用户最大化的窗口还原成普通窗口。
+            IntPtr target = GetAncestor(handle, GA_ROOT);
+            if (target == IntPtr.Zero) target = handle;
+            if (IsIconic(target)) ShowWindow(target, SW_RESTORE);
+            return SetForegroundWindow(target);
         }
         catch { return false; }
     }
@@ -144,6 +148,67 @@ public sealed class WindowManager : IWindowManager
         return list;
     }
 
+    /// <summary>
+    /// 枚举顶层窗口及其子控件树，供“获取窗口句柄”工具展示细粒度句柄。
+    /// 每个根窗口最多展开 2000 个子窗口，防止异常程序导致界面卡死。
+    /// </summary>
+    public List<WindowInfo> EnumerateWindowTree(bool includeChildren = true)
+    {
+        var roots = new List<WindowInfo>();
+        EnumWindows((h, _) =>
+        {
+            if (!IsWindowVisible(h)) return true;
+            string process = GetProcessName(h);
+            var info = CreateInfo(h, process);
+            if (includeChildren) info.Children = EnumerateChildren(h, process, 0);
+            roots.Add(info);
+            return true;
+        }, IntPtr.Zero);
+        return roots;
+    }
+
+    private static List<WindowInfo> EnumerateChildren(IntPtr root, string process, int depth)
+    {
+        if (depth > 12) return [];
+        var all = new List<WindowInfo>();
+        EnumChildWindows(root, (h, _) =>
+        {
+            if (all.Count < 2000) all.Add(CreateInfo(h, process));
+            return true;
+        }, IntPtr.Zero);
+
+        var byHandle = new Dictionary<IntPtr, WindowInfo>();
+        foreach (var info in all) byHandle.TryAdd(info.Handle, info);
+
+        var result = new List<WindowInfo>();
+        foreach (var info in all)
+        {
+            IntPtr parent = GetParent(info.Handle);
+            if (parent == root || !byHandle.TryGetValue(parent, out var parentInfo))
+                result.Add(info);
+            else
+                parentInfo.Children.Add(info);
+        }
+        return result;
+    }
+
+    private static WindowInfo CreateInfo(IntPtr h, string process)
+    {
+        if (string.IsNullOrEmpty(process)) process = GetProcessName(h);
+        var rect = new RECT();
+        GetWindowRect(h, ref rect);
+        return new WindowInfo
+        {
+            Handle = h,
+            HandleDecimal = h.ToInt64().ToString(),
+            HandleHex = "0x" + h.ToInt64().ToString("X"),
+            Title = GetTitle(h),
+            ClassName = GetClassName(h),
+            ProcessName = process,
+            Bounds = $"{rect.Left},{rect.Top} {rect.Right - rect.Left}x{rect.Bottom - rect.Top}"
+        };
+    }
+
     /// <summary>获取指定屏幕坐标点下的窗口句柄（用于鼠标点选拾取）。</summary>
     public IntPtr WindowFromPoint(int x, int y) => WindowFromPointNative(new POINT { X = x, Y = y });
 
@@ -153,6 +218,9 @@ public sealed class WindowManager : IWindowManager
         GetWindowText(handle, sb, sb.Capacity);
         return sb.ToString();
     }
+
+    /// <summary>根据句柄构造完整的窗口信息（含类名、进程、矩形）。</summary>
+    public WindowInfo GetInfo(IntPtr handle) => CreateInfo(handle, GetProcessName(handle));
 
     private static string GetClassName(IntPtr handle)
     {
@@ -176,7 +244,14 @@ public sealed class WindowManager : IWindowManager
     [StructLayout(LayoutKind.Sequential)]
     private struct POINT { public int X, Y; }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RECT { public int Left, Top, Right, Bottom; }
+
     [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowsProc cb, IntPtr lParam);
+    [DllImport("user32.dll")] private static extern bool EnumChildWindows(IntPtr parent, EnumWindowsProc cb, IntPtr lParam);
+    [DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr h, uint flags);
+    [DllImport("user32.dll")] private static extern IntPtr GetParent(IntPtr h);
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr h, ref RECT rect);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")] private static extern bool IsWindow(IntPtr h);
     [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr h);
@@ -199,4 +274,6 @@ public sealed class WindowInfo
     public string Title { get; set; } = "";
     public string ClassName { get; set; } = "";
     public string ProcessName { get; set; } = "";
+    public string Bounds { get; set; } = "";
+    public List<WindowInfo> Children { get; set; } = [];
 }

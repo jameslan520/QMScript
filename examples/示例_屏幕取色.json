@@ -1,0 +1,79 @@
+{
+  "name": "示例_屏幕取色",
+  "isSelected": false,
+  "group": "\u793a\u4f8b",
+  "repeatCount": 1,
+  "commands": [
+    {
+      "type": "getcolor",
+      "useCursor": true,
+      "x": "0",
+      "y": "0",
+      "format": "Hex",
+      "outputVar": "color",
+      "id": "3d2259cecbed4bff82fae85f5913be4c",
+      "enabled": true,
+      "label": "读取光标处颜色 → color",
+      "comment": "运行前把鼠标放到目标像素上"
+    },
+    {
+      "type": "text",
+      "value": "当前颜色：{{color}}",
+      "method": "Unicode",
+      "trimVariables": true,
+      "id": "62602ed42a4941628d53410c22a389dc",
+      "enabled": true,
+      "label": "输入取到的颜色",
+      "comment": ""
+    },
+    {
+      "type": "getcolor",
+      "useCursor": false,
+      "x": "100",
+      "y": "100",
+      "format": "DecimalRgb",
+      "outputVar": "rgb",
+      "id": "42cb631632b84e9185e7bba8e034ff15",
+      "enabled": true,
+      "label": "读取坐标 (100,100) 的十进制颜色 → rgb",
+      "comment": "坐标为物理屏幕像素"
+    },
+    {
+      "type": "if",
+      "condition": {
+        "kind": "VariableEquals",
+        "value": "",
+        "varName": "rgb",
+        "expected": "16777215"
+      },
+      "then": [
+        {
+          "type": "text",
+          "value": "该点是白色",
+          "method": "Unicode",
+          "trimVariables": true,
+          "id": "dece2824d2e843889187fe5d7e92d3d9",
+          "enabled": true,
+          "label": "",
+          "comment": ""
+        }
+      ],
+      "else": [
+        {
+          "type": "text",
+          "value": "该点不是白色：{{rgb}}",
+          "method": "Unicode",
+          "trimVariables": true,
+          "id": "8e6915134ac6412b8d2cbd6f74c2bf8a",
+          "enabled": true,
+          "label": "",
+          "comment": ""
+        }
+      ],
+      "id": "a3fb75977f65491eb08f3c512d62be9a",
+      "enabled": true,
+      "label": "判断是否为白色",
+      "comment": "十进制 RRGGBB：白色为 16777215"
+    }
+  ]
+}
