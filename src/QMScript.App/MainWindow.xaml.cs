@@ -776,11 +776,12 @@ public partial class MainWindow : Window, IRunProgress
     private void ManageSnippetsMenuItem_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new TextSnippetManagerWindow(_snippetBundle.Snippets, _snippetBundle.Categories) { Owner = this };
-        if (dialog.ShowDialog() != true) return;
-        _snippetBundle = SnippetBundle.Create(dialog.Categories, dialog.Snippets);
-        UserLibrary.SaveSnippets(_snippetBundle);
+        dialog.ShowDialog();
+        // 管理窗口内每次修改都已即时写入独立文件；关闭后无论“确定/取消/X”都从文件重新加载，
+        // 保证脚本引擎、属性下拉与磁盘内容完全一致，避免关闭方式不同导致的旧数据残留。
+        _snippetBundle = UserLibrary.LoadSnippets();
         SyncSnippetPicker(PropertyGrid.SelectedObject as TextSnippetCommand);
-        SetStatus($"常用文本片段已保存到 {AppPaths.TextSnippetsPath}（{dialog.Snippets.Count} 个片段，{dialog.Categories.Count} 个分类）。");
+        SetStatus($"常用文本片段库已同步（{_snippetBundle.Snippets.Count} 个片段，{_snippetBundle.Categories.Count} 个分类）：{AppPaths.TextSnippetsPath}");
     }
 
     // 属性面板里的修改不会自动通知 WPF 树和 JSON 文本，这里统一同步
