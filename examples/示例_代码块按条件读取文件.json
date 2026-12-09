@@ -1,0 +1,153 @@
+{
+  "name": "示例_代码块按条件读取文件",
+  "isSelected": false,
+  "group": "示例",
+  "repeatCount": 1,
+  "commands": [
+    {
+      "type": "scriptblock",
+      "language": "CSharp",
+      "code": "var p = System.IO.Path.Combine(System.IO.Path.GetTempPath(), \"qm_demo_orders.txt\");\nSystem.IO.File.WriteAllLines(p, new [] { \"张三,销售部,9000\", \"李四,技术部,12000\", \"王五,销售部,8000\", \"赵六,技术部,15000\" }, new System.Text.UTF8Encoding(false));\nreturn p;",
+      "inputVars": "",
+      "outputVar": "dataPath",
+      "timeoutMs": 5000,
+      "id": "e1a2b3c4d5e6f7081920a1b2c3d4e501",
+      "enabled": true,
+      "label": "准备数据：在临时目录生成一份示例 CSV，路径存入 dataPath",
+      "comment": "演示用；实际使用时把 dataPath 换成你自己的文件路径即可（字符串拼接命令或固定文本都行）"
+    },
+    {
+      "type": "concat",
+      "name": "keyword",
+      "template": "销售部",
+      "trimValues": false,
+      "id": "e1a2b3c4d5e6f7081920a1b2c3d4e502",
+      "enabled": true,
+      "label": "设置筛选条件变量 keyword = 销售部",
+      "comment": "改这个变量就能控制读取哪部分内容，不用改代码块"
+    },
+    {
+      "type": "scriptblock",
+      "language": "CSharp",
+      "code": "try {\n    var rows = System.IO.File.ReadAllLines(dataPath, System.Text.Encoding.UTF8);\n    var hit = rows.Where(l => l.Contains(keyword)).Select(l => l.Split(',')[0]).ToArray();\n    return string.Join(\"/\", hit);\n} catch (System.Exception ex) { return \"读取失败：\" + ex.Message; }",
+      "inputVars": "dataPath,keyword",
+      "outputVar": "result1",
+      "timeoutMs": 5000,
+      "id": "e1a2b3c4d5e6f7081920a1b2c3d4e503",
+      "enabled": true,
+      "label": "核心示例：InputVars 传路径+关键词两个变量，按条件筛选",
+      "comment": "InputVars 填 dataPath,keyword（逗号分隔）；代码里直接用同名变量 dataPath、keyword，不要写 {{dataPath}}"
+    },
+    {
+      "type": "text",
+      "value": "按“{{keyword}}”筛选：{{result1}}",
+      "method": "Unicode",
+      "trimVariables": true,
+      "id": "e1a2b3c4d5e6f7081920a1b2c3d4e504",
+      "enabled": true,
+      "label": "输出第一次读取结果（销售部）",
+      "comment": ""
+    },
+    {
+      "type": "key",
+      "key": "Enter",
+      "action": "Press",
+      "id": "e1a2b3c4d5e6f7081920a1b2c3d4e505",
+      "enabled": true,
+      "label": "",
+      "comment": ""
+    },
+    {
+      "type": "concat",
+      "name": "keyword",
+      "template": "技术部",
+      "trimValues": false,
+      "id": "e1a2b3c4d5e6f7081920a1b2c3d4e506",
+      "enabled": true,
+      "label": "改变 keyword = 技术部（代码块一个字都不用改）",
+      "comment": "同一段代码、只改变传入的变量，就能读到不同内容"
+    },
+    {
+      "type": "scriptblock",
+      "language": "CSharp",
+      "code": "try {\n    var rows = System.IO.File.ReadAllLines(dataPath, System.Text.Encoding.UTF8);\n    var hit = rows.Where(l => l.Contains(keyword)).Select(l => l.Split(',')[0]).ToArray();\n    return string.Join(\"/\", hit);\n} catch (System.Exception ex) { return \"读取失败：\" + ex.Message; }",
+      "inputVars": "dataPath,keyword",
+      "outputVar": "result2",
+      "timeoutMs": 5000,
+      "id": "e1a2b3c4d5e6f7081920a1b2c3d4e507",
+      "enabled": true,
+      "label": "同一段代码再读一次：这次 keyword 是技术部",
+      "comment": "与上面第3个代码块完全相同，只有传入变量不同——证明读取内容由变量控制、不是固定值"
+    },
+    {
+      "type": "text",
+      "value": "按“{{keyword}}”筛选：{{result2}}",
+      "method": "Unicode",
+      "trimVariables": true,
+      "id": "e1a2b3c4d5e6f7081920a1b2c3d4e508",
+      "enabled": true,
+      "label": "输出第二次读取结果（技术部）",
+      "comment": ""
+    },
+    {
+      "type": "key",
+      "key": "Enter",
+      "action": "Press",
+      "id": "e1a2b3c4d5e6f7081920a1b2c3d4e509",
+      "enabled": true,
+      "label": "",
+      "comment": ""
+    },
+    {
+      "type": "concat",
+      "name": "startLine",
+      "template": "2",
+      "trimValues": false,
+      "id": "e1a2b3c4d5e6f7081920a1b2c3d4e510",
+      "enabled": true,
+      "label": "行号范围：起始行 = 2",
+      "comment": ""
+    },
+    {
+      "type": "concat",
+      "name": "endLine",
+      "template": "3",
+      "trimValues": false,
+      "id": "e1a2b3c4d5e6f7081920a1b2c3d4e511",
+      "enabled": true,
+      "label": "行号范围：结束行 = 3",
+      "comment": ""
+    },
+    {
+      "type": "scriptblock",
+      "language": "CSharp",
+      "code": "try {\n    var rows = System.IO.File.ReadAllLines(dataPath, System.Text.Encoding.UTF8);\n    int s = int.Parse(startLine), e = int.Parse(endLine);\n    if (s < 1) s = 1;\n    if (e > rows.Length) e = rows.Length;\n    return string.Join(\" / \", rows.Skip(s - 1).Take(e - s + 1));\n} catch (System.Exception ex) { return \"读取失败：\" + ex.Message; }",
+      "inputVars": "dataPath,startLine,endLine",
+      "outputVar": "rangeResult",
+      "timeoutMs": 5000,
+      "id": "e1a2b3c4d5e6f7081920a1b2c3d4e512",
+      "enabled": true,
+      "label": "再演示：传路径+起始行+结束行三个变量，按行号范围读取",
+      "comment": "InputVars 支持任意多个变量，逗号分隔；改 startLine/endLine 就能读不同行，无需改代码"
+    },
+    {
+      "type": "text",
+      "value": "第 {{startLine}}~{{endLine}} 行：{{rangeResult}}",
+      "method": "Unicode",
+      "trimVariables": true,
+      "id": "e1a2b3c4d5e6f7081920a1b2c3d4e513",
+      "enabled": true,
+      "label": "输出行号范围读取结果",
+      "comment": ""
+    },
+    {
+      "type": "key",
+      "key": "Enter",
+      "action": "Press",
+      "id": "e1a2b3c4d5e6f7081920a1b2c3d4e514",
+      "enabled": true,
+      "label": "",
+      "comment": ""
+    }
+  ]
+}

@@ -272,7 +272,20 @@ public sealed class ScriptEngine
                 break;
             case LoopCommand loop:
             {
-                int count = loop.Count <= 0 ? 100000 : loop.Count;
+                int count = loop.Count;
+                if (!string.IsNullOrWhiteSpace(loop.CountExpression))
+                {
+                    try
+                    {
+                        count = (int)Math.Round(ExpressionEvaluator.EvaluateNumber(loop.CountExpression, GetVar));
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.Log($"循环次数表达式计算失败：{ex.Message}，改用 Count = {loop.Count}");
+                        count = loop.Count;
+                    }
+                }
+                if (count <= 0) count = 100000;
                 for (int i = 0; i < count; i++)
                 {
                     ct.ThrowIfCancellationRequested();

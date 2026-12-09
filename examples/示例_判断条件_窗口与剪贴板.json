@@ -1,0 +1,118 @@
+{
+  "name": "示例_判断条件_窗口与剪贴板",
+  "isSelected": false,
+  "group": "示例",
+  "repeatCount": 1,
+  "commands": [
+    {
+      "type": "if",
+      "condition": { "kind": "WindowTitleContains", "value": "记事本", "varName": "i", "expected": "" },
+      "then": [
+        {
+          "type": "text",
+          "value": "① 窗口标题包含“记事本”：条件成立",
+          "method": "Unicode",
+          "id": "a1b2c3d4e5f640a1b2c3d4e5f640c01",
+          "enabled": true,
+          "label": "成立分支",
+          "comment": ""
+        }
+      ],
+      "else": [
+        {
+          "type": "text",
+          "value": "① 当前前台窗口标题不含“记事本”",
+          "method": "Unicode",
+          "id": "a1b2c3d4e5f640a1b2c3d4e5f640c02",
+          "enabled": true,
+          "label": "不成立分支",
+          "comment": "先打开一个标题含“记事本”的窗口，再运行脚本即可命中成立分支"
+        }
+      ],
+      "id": "a1b2c3d4e5f640a1b2c3d4e5f640c03",
+      "enabled": true,
+      "label": "判断① 前台窗口标题包含（WindowTitleContains）",
+      "comment": "Value=记事本。检查当前前台窗口标题是否包含关键词，不区分大小写"
+    },
+    {
+      "type": "if",
+      "condition": { "kind": "ForegroundProcessContains", "value": "notepad", "varName": "i", "expected": "" },
+      "then": [
+        {
+          "type": "text",
+          "value": "② 前台进程名包含“notepad”：条件成立",
+          "method": "Unicode",
+          "id": "a1b2c3d4e5f640a1b2c3d4e5f640c04",
+          "enabled": true,
+          "label": "成立分支",
+          "comment": ""
+        }
+      ],
+      "else": [
+        {
+          "type": "text",
+          "value": "② 当前前台进程名不含“notepad”",
+          "method": "Unicode",
+          "id": "a1b2c3d4e5f640a1b2c3d4e5f640c05",
+          "enabled": true,
+          "label": "不成立分支",
+          "comment": "把记事本切到前台再运行即可命中成立分支"
+        }
+      ],
+      "id": "a1b2c3d4e5f640a1b2c3d4e5f640c06",
+      "enabled": true,
+      "label": "判断② 前台进程名包含（ForegroundProcessContains）",
+      "comment": "Value=notepad。检查前台进程的进程名是否包含关键词（如 notepad、wps、excel），不区分大小写"
+    },
+    {
+      "type": "if",
+      "condition": { "kind": "ClipboardContains", "value": "测试", "varName": "i", "expected": "" },
+      "then": [
+        {
+          "type": "text",
+          "value": "③ 剪贴板文本包含“测试”：条件成立",
+          "method": "Unicode",
+          "id": "a1b2c3d4e5f640a1b2c3d4e5f640c07",
+          "enabled": true,
+          "label": "成立分支",
+          "comment": ""
+        }
+      ],
+      "else": [
+        {
+          "type": "text",
+          "value": "③ 剪贴板文本不含“测试”",
+          "method": "Unicode",
+          "id": "a1b2c3d4e5f640a1b2c3d4e5f640c08",
+          "enabled": true,
+          "label": "不成立分支",
+          "comment": "先复制一段含“测试”的文字到剪贴板，再运行脚本即可命中成立分支"
+        }
+      ],
+      "id": "a1b2c3d4e5f640a1b2c3d4e5f640c09",
+      "enabled": true,
+      "label": "判断③ 剪贴板文本包含（ClipboardContains）",
+      "comment": "Value=测试。检查剪贴板文本是否包含关键词，不区分大小写"
+    },
+    {
+      "type": "if",
+      "condition": { "kind": "Always", "value": "", "varName": "i", "expected": "" },
+      "then": [
+        {
+          "type": "text",
+          "value": "运行结束：以上判断均按当前环境取分支",
+          "method": "Unicode",
+          "id": "a1b2c3d4e5f640a1b2c3d4e5f640c10",
+          "enabled": true,
+          "label": "收尾提示",
+          "comment": ""
+        }
+      ],
+      "else": [],
+      "id": "a1b2c3d4e5f640a1b2c3d4e5f640c11",
+      "enabled": true,
+      "label": "收尾：始终成立",
+      "comment": ""
+    }
+  ]
+}

@@ -91,6 +91,47 @@
 - 批量导入：“批量导入…”可按 Ctrl/Shift 一次选择多个 JSON 文件，把多个来源的片段合并导入；“从剪贴板导入”读取之前复制的明文文本；导入时选择“是”=替换当前全部片段，“否”=合并（按 ID 更新已有片段、追加新片段），“取消”=放弃。导入后点“确定”才写入独立文件。
 - 明文格式示例：{"version":1,"categories":["常用"],"snippets":[{"id":"...","category":"常用","name":"问候语","content":"您好！"}]}；中文不转义，可直接用文本编辑器查看和修改。
 
+【判断命令与条件设置（属性参数详解）】
+- 选中“判断”命令后，右侧属性面板展开 Condition（点左侧 ⊞）可设置四个子属性；另有 Then（条件成立时执行的命令列表）与 Else（条件不成立时执行的命令列表），两者都可拖入任意命令。判断命令本身不执行动作，只按条件决定走 Then 还是 Else。
+- 关键：四个属性不用全填，填哪些完全由 Kind（判断类型）决定。按下面对照表填写即可，其他属性留空。
+- ① Kind（判断类型，必选）：决定用哪种条件，默认 Always（始终成立）。可选 7 种：Always、VariableEquals、VariableGreaterThan、ExpressionTrue、WindowTitleContains、ForegroundProcessContains、ClipboardContains。
+- ② VarName（变量名）：仅“变量类”判断使用，填变量名（不带大括号，如 i、score、count；也支持 {{list[0]}}、{{rows[1].name}}、{{dict.key}} 路径）。适用：VariableEquals、VariableGreaterThan。其他类型留空。
+- ③ Expected（比较目标值）：仅“变量类”判断使用，填要比较的目标，可写数字或文本，也可用 {{变量}}。适用：VariableEquals、VariableGreaterThan。其他类型留空。
+    · VariableEquals：若实际值与 Expected 都是数字则按数值比较（85 与 85.0 视为相等，即 1 与 1.0 相等），否则按字符串严格相等（区分大小写，如 ABC 与 abc 不相等）。
+    · VariableGreaterThan：实际值与 Expected 都必须能解析为数字（否则条件不成立），按数值判断“实际值 > Expected”。不支持字符串大小比较。
+- ④ Value（关键词 / 表达式）：用于“包含类”判断填要查找的关键词，用于 ExpressionTrue 填表达式。适用：WindowTitleContains、ForegroundProcessContains、ClipboardContains、ExpressionTrue。变量类与 Always 留空。
+    · 三个“包含类”：检查目标文本是否“包含”关键词（非精确相等），关键词为空时条件恒不成立，比较不区分大小写。
+    · ExpressionTrue：把 Value 当表达式求值，结果非 0 即成立。只支持 + - * / % 四则运算与 abs/min/max/round/floor/ceil/sqrt/pow 函数、{{变量}} 引用，不支持 > < >= <= == 等比较符，写比较符会解析失败、条件恒不成立（详见上文“条件退出循环”注意项）。
+- 属性与条件对照表（速查）：
+    · Always → 全部留空，无条件走 Then。
+    · VariableEquals / VariableGreaterThan → 填 VarName + Expected，Value 留空。
+    · WindowTitleContains / ForegroundProcessContains / ClipboardContains → 只填 Value（关键词），VarName、Expected 留空。
+    · ExpressionTrue → 只填 Value（表达式），VarName、Expected 留空。
+- 七种条件各自用途与应用示例：
+    1) Always（始终成立）：无条件执行 Then 分支。用途：固定分组、脚本收尾提示、作为 Else 的兜底。示例脚本里用它做“运行结束”提示。
+    2) VariableEquals（变量相等）：判断变量与 Expected 是否相等。用途：状态机/开关判断、达到目标值时触发。例：VarName=state，Expected=done，Then 放“跳转到”结束。数值 85 与 85.0 相等；字符串区分大小写。
+    3) VariableGreaterThan（变量大于）：判断变量是否大于 Expected（数值）。用途：计数达阈值、超时/超标检测、循环条件退出。例：循环里 VarName=i，Expected=10，Then 放“跳转到”退出循环（见“示例_条件退出循环”）。
+    4) ExpressionTrue（表达式成立）：表达式非 0 即成立。用途：多变量组合判断、四则运算结果判断。例：Value={{score}} * 2，结果非 0 成立；结果为 0（如 Value=0）则走 Else（见“示例_判断条件_变量与表达式”）。注意不能写比较符。
+    5) WindowTitleContains（窗口标题包含）：前台窗口标题包含 Value 关键词时成立（不区分大小写）。用途：只在特定程序界面执行操作。例：Value=记事本，打开记事本窗口后运行会走 Then，否则走 Else。
+    6) ForegroundProcessContains（前台进程包含）：前台进程的进程名包含 Value 关键词时成立（不区分大小写）。用途：按目标程序是否存在决定是否动作。例：Value=notepad、wps、excel 等；把目标程序切到前台再运行即可命中。
+    7) ClipboardContains（剪贴板包含）：剪贴板文本包含 Value 关键词时成立（不区分大小写）。用途：根据复制到的内容分流。例：Value=测试，先复制一段含“测试”的文字再运行会走 Then。
+- 配套示例脚本：“示例_判断条件_变量与表达式.json”（Always / 变量相等 / 变量大于 / 表达式成立与为 0，演示各分支输出）与“示例_判断条件_窗口与剪贴板.json”（窗口标题包含 / 前台进程包含 / 剪贴板包含，按当前环境走分支）。逐个点选其中的判断命令，对照 Condition 各属性填写方式学习。
+- 提示：折叠状态的 Condition 会显示一句摘要（如“i > 3”“标题包含‘记事本’”“始终成立”），左侧脚本树的判断节点也同步显示该摘要，便于一眼看出每条判断的条件。
+
+【条件退出循环（提前跳出）】
+- 软件没有单独的"跳出循环"命令，用"判断 + 跳转到"组合即可在条件成立时提前结束循环，并可继续执行循环后面的命令。示例脚本"示例_条件退出循环.json"可直接打开参考。
+- 操作步骤：① 循环命令的 Count 设大（如 100000，或填 0 走安全上限），让循环持续运行；② 循环体内放"判断"命令，Kind 选 VariableGreaterThan，VarName 填索引变量 i，Expected 填退出阈值（如 10，即满 10 轮后退出）；③ 判断的 Then 里放"跳转到"命令，TargetLabel 填"退出循环"；④ 在循环命令的后面、与循环同级放一个"标签"命令，Name 填"退出循环"（必须与 TargetLabel 完全一致）。
+- 关键：标签必须放在循环外（与循环同级、在循环之后）。若标签放在循环体内部，跳转只会跳到循环内对应位置，不会退出循环。
+- 跳转会立即中断当前轮剩余命令，判断之后的命令在该轮不再执行，请安排好命令顺序。条件成立跳出后，运行结果为"运行完成"，会继续执行标签后的命令。
+- 另一方案：把 Then 里的"跳转到"换成"停止"命令，会终止整个脚本（包括工具栏"运行次数"设的所有轮次），运行结果为"脚本已手动停止"，循环外的命令不再执行；只想提前收工时更省事。
+- 注意：不要在 ExpressionTrue 里写 {{i}} >= 10 这类比较式——表达式求值器只支持 + - * / % 四则运算，不支持比较符，会解析失败导致条件恒不成立、循环跑满上限。大小判断请用 VariableGreaterThan / VariableEquals。
+
+【循环次数表达式与嵌套限制】
+- 循环命令新增"CountExpression"（次数表达式）：支持 {{变量}} 与四则运算，如 {{n}}、{{n}} * 2。填写后优先按表达式结果决定循环次数；留空则用原来的 Count 数字；表达式计算失败会写入状态栏并回退到 Count。结果 ≤ 0 时按 100000 次安全上限处理。旧脚本未填该属性，行为不变。
+- 次数何时确定：次数只在"进入循环那一刻"求值一次并固定，整个循环过程中不再重算。因此在循环体内用"变量赋值/递增"改变表达式里的变量（例如把 n 从 3 改成 100），不影响本次循环的实际次数（实测 n=3 开始后改为 100，仍只循环 3 次）。若需根据运行中变化的量提前结束，请用上面的"判断 + 跳转到"方式。
+- 嵌套限制：循环可多层嵌套（循环体内继续放循环或判断），引擎按递归方式执行。实测约 450 层以内可正常运行，500 层会栈溢出（该异常无法捕获，会导致脚本进程崩溃）。建议实际使用不超过 20 层——业务上远用不到更深，且每层次数相乘会让总执行步数指数增长，例如 10 层每层 3 次就是 3 的 10 次方（59049）步。
+- 示例脚本"示例_循环次数用变量.json"演示 CountExpression = {{n}}：先在循环外设 n=3，循环内每轮把 n 加 100，结果仍固定循环 3 次，直观说明"次数只在进入时固定"。
+
 【变量与表达式计算】
 - 命令类型新增"变量递增""变量递减"，属性：Name（变量名）、Step（步长，默认 1，支持表达式）。
 - 变量赋值命令的 Expression 升级为完整表达式，支持：
@@ -99,7 +140,7 @@
     · 变量引用 {{变量名}} 或直接写变量名；未定义变量按 0 处理
     · 负数、小数；函数 abs/min/max/round/floor/ceil/sqrt/pow
 - 示例：{{i}} + 1、{{count}} * {{step}}、abs(0 - {{n}})、max({{a}}, {{b}})
-- 判断条件新增"ExpressionTrue"：表达式结果非 0 即成立，如 {{count}} > 8。
+- 判断条件新增"ExpressionTrue"：表达式结果非 0 即成立。注意表达式只支持四则运算与函数，不支持 > < >= <= 等比较符，所以不能写 {{count}} > 8；大小比较请用"变量大于""变量相等"判断类型。
 - 表达式计算失败（如除零、括号不匹配）会写入状态栏，不会中断整个脚本。
 - 示例脚本"示例_变量运算.json"演示递增、递减、复合表达式与表达式判断。
 - “延时”命令新增 MsExpression 属性：支持 {{变量}} 的毫秒表达式，如 {{wait}} * 100；填写后优先按表达式结果延时，计算失败回退到 Ms，旧脚本无需修改。
@@ -151,6 +192,12 @@
 - 代码较多时点代码框上方“放大编辑”，在独立大窗口中编写；窗口顶部“插入常用模板”下拉框
   会按当前语言列出 return 表达式、数字转换、字符串处理、条件三元、for 循环、JSON / LINQ、
   正则 / 时间、try-catch 等常用片段，选中后插入到光标位置，可继续修改。
+- 内置模板自带注释：每个默认模板插入后都带“//”开头的说明注释，写清该片段做什么、需在 InputVars 填哪些变量、关键参数含义；注释不参与执行，照着改即可。
+- 写入文件模板（仅 C#）：C# 模板新增三个片段——
+  · 写入文本文件：InputVars 填 path（完整路径）、text（内容），System.IO.File.WriteAllText(path, text, UTF8) 覆盖写入；
+  · 追加文本到文件：InputVars 填 path、text，AppendAllText(path, text + "\n", UTF8) 在末尾追加一行，不覆盖原内容；
+  · 写入 CSV 文件：InputVars 填 path、rows（用换行分隔的多行文本，每行一条记录），先 rows.Split('\n') 拆成数组再 WriteAllLines 逐行写入。
+  三者均用 UTF8 编码，中文不乱码。注意 JavaScript 是沙箱、不能访问文件系统，写文件请用 C# 代码块，或改用内置“写入文本 / 写入CSV”命令保存变量内容。
 - 自定义代码模板：菜单“工具 → 代码模板管理”或右侧代码框上方“模板管理”可新建、编辑、删除常用片段（适用语言可选“全部”、JavaScript 或 C#）；
   保存后在主界面内联代码框打开“插入模板”下拉框，或在“放大编辑”窗口选择“自定义：名称”，
   即可把模板内容插入到当前光标位置。模板单独保存在绿色版 Data\CodeTemplates.json（普通版 %AppData%\QMScript\CodeTemplates.json），首次运行自动从旧 settings.json 迁移，恢复默认设置不会删除。
@@ -186,8 +233,28 @@
     return System.Text.Json.JsonSerializer.Serialize(names);
 - 路径写成 @"C:\data\names.txt" 可避免反斜杠转义问题；建议用 try-catch 包住读取，文件不存在也不会中断脚本。
 - 更稳妥：先用内置“读取文本”/“读取CSV”命令读入变量（支持引号与转义、表头），再用代码块加工；这样 JS 代码块也能处理文件内容。
-- “放大编辑”窗口的“插入常用模板”已加入列表/字典/二维数组解析、JSON 输出、文本文件读取、CSV 读取等片段，选中即插入光标处。
+- “放大编辑”窗口的“插入常用模板”已加入列表/字典/二维数组解析、JSON 输出、文本文件读取、CSV 读取，以及写入文本/追加/写 CSV 等片段，全部自带注释，选中即插入光标处。
 - 示例脚本“示例_代码块读取文件.json”演示 C# 读取文本与 CSV，运行前请把路径改成自己的文件。
+
+【代码块按条件读取文件（多变量传参范式）】
+- 核心观念：代码块不是只能传一个路径。InputVars 填“逗号分隔的多个变量名”（如 path,keyword,startLine），代码里直接用同名变量（不带大括号；代码块里写 {{变量名}} 不会被替换）。变量值来自脚本前面的命令（变量赋值 / 字符串拼接 / 循环索引 / 其他代码块输出），所以改变变量值就能读取不同内容，无需改代码。
+- InputVars 填写：在代码块属性的 InputVars 里写 path,keyword（英文或中文逗号分隔均可，前后空格会自动去掉）；代码里即可直接写 path、keyword。注意变量名必须是合法标识符（字母或下划线开头，只含字母数字下划线）。
+- 标准做法（三步）：① 用“字符串拼接”或“变量赋值”把文件路径和条件值（关键词、行号、列号等）分别存入变量；② 代码块 InputVars 填上这些变量名；③ 代码里用这些变量筛选文件内容，结果写回 OutputVar。之后只要改变条件变量、再调用同一段代码，就得到对应内容。
+- 示例一：按关键词筛选行（InputVars=path,keyword）
+    var rows = System.IO.File.ReadAllLines(path, System.Text.Encoding.UTF8);
+    var hit = rows.Where(l => l.Contains(keyword)).Select(l => l.Split(',')[0]).ToArray();
+    return string.Join("/", hit);
+  把 keyword 改成不同部门/状态，就读取不同的行——同一段代码、不同结果。
+- 示例二：按行号范围读取（InputVars=path,startLine,endLine）
+    var rows = System.IO.File.ReadAllLines(path, System.Text.Encoding.UTF8);
+    int s = int.Parse(startLine), e = int.Parse(endLine);
+    if (s < 1) s = 1;
+    if (e > rows.Length) e = rows.Length;
+    return string.Join(" / ", rows.Skip(s - 1).Take(e - s + 1));
+- 示例三：按列取值（再加一个 col 变量）——l.Split(',')[int.Parse(col)]，传不同 col 读不同列。
+- 按什么条件读由你决定：关键词、行号范围、列号、表头字段、正则、数值区间都可以，只要把条件值做成变量传进去。内置“读取文本”“读取CSV”“提取元素”也能完成一部分，复杂筛选用 C# 代码块更灵活。
+- 注意：① C# 代码块注入的变量都是字符串，行号等数字要 int.Parse 转换；② JS 沙箱不能读文件，读文件用 C# 代码块，或先用内置命令读成变量再交给 JS 加工；③ OutputVar 写回的是字符串，JSON 列表可用“提取元素”或 {{变量[索引]}} 取值；④ 建议用 try-catch 包住读取，文件不存在时脚本也不中断。
+- 示例脚本“示例_代码块按条件读取文件.json”开箱即用：先用 C# 生成一份示例 CSV，再把路径存入 dataPath、把部门关键词存入 keyword，同一段筛选代码分别以“销售部”“技术部”两次调用得到不同结果，最后用 startLine/endLine 按行号范围读取。逐条点选代码块看 InputVars 与代码的对应关系即可学会。
 
 【生成序列数值 / 脚本复制粘贴 / 恢复默认设置】
 - 命令类型"生成序列"：一次性生成一串按规律递增/递减的数值，存入列表变量，再用"提取元素"或 {{变量名[索引]}} 逐项引用。属性：

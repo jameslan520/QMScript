@@ -827,7 +827,7 @@ public partial class MainWindow : Window, IRunProgress
             },
             DelayCommand delay => $"延时 {delay.Ms} ms",
             LoopCommand loop => $"循环 {loop.Count} 次",
-            IfCommand branch => $"判断 {branch.Condition.Kind}",
+            IfCommand branch => $"判断 {branch.Condition}",
             SetVarCommand set => $"变量 {set.Name} = {set.Expression}",
             IncVarCommand inc => $"变量 {inc.Name} += {inc.Step}",
             DecVarCommand dec => $"变量 {dec.Name} -= {dec.Step}",

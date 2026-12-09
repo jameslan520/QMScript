@@ -1,0 +1,57 @@
+{
+  "name": "示例_循环次数用变量",
+  "isSelected": false,
+  "group": "示例",
+  "repeatCount": 1,
+  "commands": [
+    {
+      "type": "setvar",
+      "name": "n",
+      "expression": "3",
+      "id": "b1b2c3d4e5f640b1b2c3d4e5f640b101",
+      "enabled": true,
+      "label": "设定循环次数变量 n = 3",
+      "comment": "改成其他数字即可改变循环次数"
+    },
+    {
+      "type": "loop",
+      "count": 100,
+      "countExpression": "{{n}}",
+      "indexVar": "i",
+      "waitMs": 0,
+      "body": [
+        {
+          "type": "text",
+          "value": "第 {{i}} 轮（共 {{n}} 轮）",
+          "method": "Unicode",
+          "id": "b1b2c3d4e5f640b1b2c3d4e5f640b102",
+          "enabled": true,
+          "label": "每轮动作",
+          "comment": ""
+        },
+        {
+          "type": "incvar",
+          "name": "n",
+          "step": "100",
+          "id": "b1b2c3d4e5f640b1b2c3d4e5f640b103",
+          "enabled": true,
+          "label": "循环内把 n 改大（验证不影响已固定的次数）",
+          "comment": "次数在进入循环时已固定，改 n 不会让循环变长"
+        }
+      ],
+      "id": "b1b2c3d4e5f640b1b2c3d4e5f640b104",
+      "enabled": true,
+      "label": "循环：次数由 CountExpression = {{n}} 决定",
+      "comment": "Count=100 是表达式失效时的回退值"
+    },
+    {
+      "type": "text",
+      "value": "循环结束，n 现在等于 {{n}}（次数没被改变的 n 影响）",
+      "method": "Unicode",
+      "id": "b1b2c3d4e5f640b1b2c3d4e5f640b105",
+      "enabled": true,
+      "label": "输出说明",
+      "comment": ""
+    }
+  ]
+}

@@ -81,7 +81,7 @@
                 <Paragraph Margin="0,0,0,4"><Bold>三种来源</Bold>：循环索引变量；“变量赋值”命令自定义；“变量递增 / 递减”命令修改。</Paragraph>
                 <Paragraph Margin="0,0,0,4"><Bold>表达式</Bold>支持 + - * / %、括号与优先级、变量、负数小数，以及 abs / min / max / round / floor / ceil / sqrt / pow 函数。</Paragraph>
                 <Paragraph Margin="0,0,0,4" FontFamily="Consolas" Foreground="#FF1F4E79">示例：({{count}} + {{i}}) * {{step}} / 2  ·  abs(0 - {{n}})  ·  max({{a}}, {{b}})</Paragraph>
-                <Paragraph Margin="0,0,0,4"><Bold>表达式判断</Bold>：判断条件选 ExpressionTrue，表达式结果非 0 即成立，如 <InlineUIContainer><TextBlock Text="{}{}{}{count}} > 8" FontFamily="Consolas" Background="#FFF2F2F2"/></InlineUIContainer>。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>表达式判断</Bold>：判断条件选 ExpressionTrue，表达式结果非 0 即成立，如 <InlineUIContainer><TextBlock Text="{}{}{}{count}} + 1" FontFamily="Consolas" Background="#FFF2F2F2"/></InlineUIContainer>。注意表达式只支持 + - * / % 四则运算，不支持 &gt;、&lt;、== 比较符；要比较大小请用 VariableGreaterThan / VariableEquals。</Paragraph>
                 <Paragraph Foreground="#FF666666" Margin="0,4,0,0">
                     表达式计算失败（除零、括号不匹配等）会写入状态栏提示，不中断整个脚本。
                 </Paragraph>
@@ -170,7 +170,22 @@
                 </Paragraph>
                 <Paragraph Margin="0,0,0,4"><Bold>更稳妥的做法</Bold>：先用内置“读取文本”或“读取CSV”命令把文件读成变量（支持 UTF-8、引号包裹与双引号转义、表头），再用代码块加工变量。这样 JS 代码块也能处理文件内容，复杂 CSV 更不易出错。</Paragraph>
                 <Paragraph Margin="0,0,0,4"><Bold>注意</Bold>：C# 的 JsonSerializer 默认把中文转成 \uXXXX 转义，JSON 合法且能被“提取元素”正确还原；想保留中文字面，按上面的 UnsafeRelaxedJsonEscaping 写法。路径建议写成 @&quot;C:\data\names.txt&quot;，避免反斜杠被当成转义。建议用 try-catch 包住文件读取，文件不存在时脚本也不会中断。</Paragraph>
-                <Paragraph Margin="0,0,0,4">示例脚本：“示例_代码块结构化变量.json”用两种语言读写列表/字典/二维数组；“示例_代码块读取文件.json”演示 C# 读取文本与 CSV（路径需改成自己的文件）。</Paragraph>
+                <Paragraph Margin="0,0,0,4">示例脚本：“示例_代码块结构化变量.json”用两种语言读写列表/字典/二维数组；“示例_代码块读取文件.json”演示 C# 读取文本与 CSV（路径需改成自己的文件）；“示例_代码块按条件读取文件.json”演示按下文范式按变量动态读取。</Paragraph>
+
+                <Paragraph Style="{StaticResource H3}">按条件读取文件内容（多变量传参范式）</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>核心观念</Bold>：代码块不是只能传一个路径。<Bold>InputVars</Bold> 填<Bold>逗号分隔的多个变量名</Bold>（如 <InlineUIContainer><TextBlock Text="path,keyword,startLine" FontFamily="Consolas" Background="#FFF2F2F2"/></InlineUIContainer>），代码里直接用<Bold>同名变量</Bold>（不带 <InlineUIContainer><TextBlock Text="{}{}" FontFamily="Consolas" Background="#FFF2F2F2"/></InlineUIContainer>，代码块里的 {{变量名}} 不会被替换）。变量的值由脚本中前面的命令（变量赋值 / 字符串拼接 / 循环索引 / 其他代码块输出）决定，所以<Bold>改变变量值就能读取不同内容，无需改代码</Bold>。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>标准做法（三步）</Bold>：① 用“字符串拼接”或“变量赋值”把<Bold>文件路径</Bold>和<Bold>条件值</Bold>（关键词、行号、列号等）分别存入变量；② 代码块 InputVars 填上这些变量名；③ 代码里用这些变量筛选文件内容，结果写回 OutputVar。之后<Bold>只要改变条件变量再调用同一段代码</Bold>，就得到对应内容。</Paragraph>
+                <Paragraph FontFamily="Consolas" FontSize="12" Background="#FFF7F7F7" Margin="0,2,0,4">
+                    <Run>// InputVars 填：path,keyword   —— 代码里直接用 path 和 keyword</Run><LineBreak/>
+                    <Run>var rows = System.IO.File.ReadAllLines(path, System.Text.Encoding.UTF8);</Run><LineBreak/>
+                    <Run>var hit = rows.Where(l =&gt; l.Contains(keyword)).Select(l =&gt; l.Split(',')[0]).ToArray();</Run><LineBreak/>
+                    <Run>return string.Join("/", hit);</Run><LineBreak/>
+                    <Run>// 行号范围：InputVars 填 path,startLine,endLine</Run><LineBreak/>
+                    <Run>int s = int.Parse(startLine), e = int.Parse(endLine);</Run><LineBreak/>
+                    <Run>return string.Join(" / ", rows.Skip(s-1).Take(e-s+1));</Run>
+                </Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>按什么“条件”读由你决定</Bold>：关键词筛选（Contains）、行号范围（Skip/Take）、按列取值（Split(',')[列号]）、按表头字段、正则匹配、数值区间等都行，只要把条件值做成变量传进去。内置命令“读取文本”“读取CSV”“提取元素”也能完成一部分，复杂筛选用 C# 代码块更灵活。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>注意</Bold>：① C# 代码块里注入的变量都是<Bold>字符串</Bold>，行号等数字要 int.Parse 转换；② 变量名必须是合法标识符（字母/下划线开头），InputVars 用英文或中文逗号分隔都可；③ JS 沙箱不能读文件，读文件用 C# 代码块，或先用内置命令读成变量再交给 JS 加工；④ OutputVar 写回的是字符串，JSON 列表可用“提取元素”按 [索引] 取值。</Paragraph>
 
                 <Paragraph Style="{StaticResource H3}">常见错误与限制</Paragraph>
                 <Paragraph Margin="0,0,0,2">• 输入变量都是字符串：JS 里 a + b 是拼接，C# 里直接相加会编译失败，必须先 Parse / parseInt。</Paragraph>
@@ -178,7 +193,9 @@
                 <Paragraph Margin="0,0,0,2">• C# 只能写方法体语句；代码里出现 “return” 字样但没有真正的 return 语句时，程序会自动补 return null; 可能导致编译错误，建议始终写 return。</Paragraph>
                 <Paragraph Margin="0,0,0,2">• JS 有 20 万语句上限与超时；C# 超时会强制结束独立进程；异常只写入状态栏，不中断整个脚本。</Paragraph>
                 <Paragraph Margin="0,4,0,4">• 选中脚本块命令后点代码框上方的“放大编辑”，可在大窗口中编写多行代码；窗口顶部的<Bold>“插入常用模板”</Bold>下拉框会按当前语言列出 return 表达式、数字转换、字符串处理、条件三元、循环、JSON / LINQ、正则 / 时间、try-catch 等片段，选中即插入光标位置，插入后可继续修改。</Paragraph>
-                <Paragraph Margin="0,0,0,4">• <Bold>自定义模板</Bold>：菜单“工具 → 代码模板管理”或右侧代码框上方的“模板管理”按钮可新建、编辑、删除自己的代码片段，设置适用语言为“全部”或指定语言；之后在主界面的内联代码框或“放大编辑”窗口的模板下拉框中选中“自定义：名称”，即可插入到当前光标处。模板保存在 Data/settings.json，恢复默认设置不会删除模板。</Paragraph>
+                <Paragraph Margin="0,0,0,4">• <Bold>内置模板自带注释</Bold>：每个默认模板插入后都带有<Bold>“//”开头的说明注释</Bold>，写清这个片段做什么、需要在 InputVars 填哪些变量、关键参数的含义——照着注释改即可，注释不参与执行。</Paragraph>
+                <Paragraph Margin="0,0,0,4">• <Bold>写入文件模板（仅 C#）</Bold>：C# 模板新增“写入文本文件”（WriteAllText 覆盖）、“追加文本到文件”（AppendAllText 追加一行）、“写入 CSV 文件”（WriteAllLines 按行写入）三个片段，InputVars 填 path（完整路径）与 text / rows（内容），均以 UTF8 编码保存避免中文乱码。注意<Bold>JavaScript 是沙箱、不能访问文件系统</Bold>，写文件请用 C# 代码块，或先用内置“写入文本”命令保存变量内容。</Paragraph>
+                <Paragraph Margin="0,0,0,4">• <Bold>自定义模板</Bold>：菜单“工具 → 代码模板管理”或右侧代码框上方的“模板管理”按钮可新建、编辑、删除自己的代码片段，设置适用语言为“全部”或指定语言；之后在主界面的内联代码框或“放大编辑”窗口的模板下拉框中选中“自定义：名称”，即可插入到当前光标处。模板保存在绿色版 Data\CodeTemplates.json（普通版 %AppData%\QMScript\CodeTemplates.json），恢复默认设置不会删除模板。</Paragraph>
 
                 <Paragraph Margin="0,0,0,4"><Bold>安全机制</Bold>：JavaScript 走沙箱，不暴露文件与系统 API，并有语句数上限与超时防死循环；C# 脚本在独立进程执行，可强制终止死循环。脚本块异常写入状态栏，不中断整个脚本。</Paragraph>
                 <Paragraph Foreground="#FFC00000" Margin="0,4,0,0"><Bold>注意</Bold>：C# 脚本能力完整（可访问 .NET 库），请只运行你自己编写、可信任的代码；JavaScript 沙箱更安全，优先选用。</Paragraph>
@@ -233,9 +250,22 @@
 
                 <Paragraph Style="{StaticResource H3}">控制类命令</Paragraph>
                 <Paragraph Margin="0,0,0,4"><Bold>延时</Bold> — <Bold>Ms</Bold>：暂停的毫秒数，例如 500 表示等待半秒。<Bold>MsExpression</Bold>：延时毫秒表达式，支持 <InlineUIContainer><TextBlock Text="{}{}{}{wait} * 100" FontFamily="Consolas" Background="#FFF2F2F2"/></InlineUIContainer> 这类变量写法；填写后优先按表达式结果延时，表达式计算失败时回退到 Ms。二者都为空/0 表示不等待。</Paragraph>
-                <Paragraph Margin="0,0,0,4"><Bold>循环</Bold> — <Bold>Count</Bold>：循环次数，填 0 或负数按 100000 次安全上限处理；<Bold>IndexVar</Bold>：每轮索引变量名（默认 i，从 0 开始，可用 <InlineUIContainer><TextBlock Text="{}{}{}{i}}" FontFamily="Consolas" Background="#FFF2F2F2"/></InlineUIContainer> 引用）；<Bold>WaitMs</Bold>：每轮执行完毕后等待的毫秒数，0 表示不等待；<Bold>Body</Bold>：循环体命令列表，可继续嵌套循环与判断。</Paragraph>
-                <Paragraph Margin="0,0,0,4"><Bold>判断</Bold> — <Bold>Condition</Bold> 展开为四个子属性：<Bold>Kind</Bold> 选判断类型（Always 始终成立、WindowTitleContains 前台窗口标题包含关键词、ForegroundProcessContains 前台进程名包含关键词、VariableEquals 变量相等、VariableGreaterThan 变量大于、ExpressionTrue 表达式非 0、ClipboardContains 剪贴板包含关键词）；<Bold>Value</Bold> 填包含判断的关键词或 ExpressionTrue 的表达式；<Bold>VarName</Bold> 填变量判断的变量名；<Bold>Expected</Bold> 填比较目标值。<Bold>Then</Bold> 是成立时执行的命令列表，<Bold>Else</Bold> 是不成立时执行的命令列表。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>循环</Bold> — <Bold>Count</Bold>：循环次数，填 0 或负数按 100000 次安全上限处理；<Bold>CountExpression</Bold>：次数表达式，支持 <InlineUIContainer><TextBlock Text="{}{}{}{变量}" FontFamily="Consolas" Background="#FFF2F2F2"/></InlineUIContainer> 与四则运算（如 <InlineUIContainer><TextBlock Text="{}{}{}{n} * 2" FontFamily="Consolas" Background="#FFF2F2F2"/></InlineUIContainer>），填写后优先按表达式结果定次数、留空则用 Count、计算失败回退 Count；<Bold>IndexVar</Bold>：每轮索引变量名（默认 i，从 0 开始，可用 <InlineUIContainer><TextBlock Text="{}{}{}{i}}" FontFamily="Consolas" Background="#FFF2F2F2"/></InlineUIContainer> 引用）；<Bold>WaitMs</Bold>：每轮执行完毕后等待的毫秒数，0 表示不等待；<Bold>Body</Bold>：循环体命令列表，可继续嵌套循环与判断。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>循环嵌套与次数变量</Bold>：循环可多层嵌套（循环体内继续放循环/判断），引擎按递归执行，实测约 450 层以内正常、500 层会栈溢出，建议嵌套不超过 20 层（实际业务远用不到更深，且每层次数相乘会让总步数指数增长）。<Bold>次数用变量设置时只在进入循环那一刻求值一次并固定</Bold>，循环体内改变该变量不会改变本次循环的实际次数；若需按运行中变化的量提前结束，请用上文“判断 + 跳转到”方式。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>判断</Bold> — 选中判断命令后，右侧展开 <Bold>Condition</Bold>（点左侧 ⊞）可设置四个子属性，另外 <Bold>Then</Bold> 是条件成立时执行的命令列表、<Bold>Else</Bold> 是不成立时执行的命令列表（都可拖入任意命令；不成立且无需处理时 Else 留空即可）。四个属性<Bold>不用全部填写</Bold>，按 Kind 类型只填需要的那几个：</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>① Kind（判断类型，必选）</Bold>：决定用哪种条件，默认 Always。其余三个属性是否为必填，完全由 Kind 决定。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>② VarName（变量名）</Bold>：仅变量类判断使用，填变量名（不带大括号，如 i、score、count；也支持 {{list[0]}}、{{dict.key}} 路径）。<Bold>适用</Bold>：VariableEquals、VariableGreaterThan。其他类型留空。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>③ Expected（比较目标值）</Bold>：仅变量类判断使用，填要比较的目标，可写数字或文本，也可用 {{变量}}。<Bold>适用</Bold>：VariableEquals（数值或字符串相等）、VariableGreaterThan（数值大小）。其他类型留空。VariableEquals 若两边都是数字则按数值比（85 与 85.0 相等），否则按字符串比（区分大小写）；VariableGreaterThan 两边都必须是数字，否则条件不成立。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>④ Value（关键词 / 表达式）</Bold>：用于"包含类"判断填要查找的关键词，用于 ExpressionTrue 填表达式。<Bold>适用</Bold>：WindowTitleContains、ForegroundProcessContains、ClipboardContains（填关键词）、ExpressionTrue（填表达式）。包含类关键词为空时条件恒不成立；三者都比较"是否包含"，<Bold>不区分大小写</Bold>。ExpressionTrue 的表达式结果<Bold>非 0 即成立</Bold>，只支持 + - * / % 与函数，<Bold>不支持 &gt; &lt; == 等比较符</Bold>——要比大小请用 VariableGreaterThan / VariableEquals。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>四种属性与七种条件对照</Bold>：Always→全不填；VariableEquals / VariableGreaterThan→填 VarName + Expected（Value 留空）；WindowTitleContains / ForegroundProcessContains / ClipboardContains→只填 Value（VarName、Expected 留空）；ExpressionTrue→只填 Value（填表达式）。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>应用示例</Bold>：内置“示例_判断条件_变量与表达式”演示 Always、变量相等、变量大于、表达式成立/为 0 的 Then/Else 分支；"示例_判断条件_窗口与剪贴板"演示窗口标题包含、前台进程包含、剪贴板包含的按环境判断。打开后逐个点选判断命令，看 Condition 里各属性如何填写即可对照学习。</Paragraph>
                 <Paragraph Margin="0,0,0,4"><Bold>跳转到</Bold> — <Bold>TargetLabel</Bold>：目标标签名称，必须与某个“标签”命令的 Name 完全一致。<Bold>标签</Bold> — <Bold>Name</Bold>：标签名称，同一脚本内不要重名。<Bold>停止</Bold>：无属性，执行到此处立即终止当前脚本。</Paragraph>
+
+                <Paragraph Style="{StaticResource H3}">条件退出循环（提前跳出）</Paragraph>
+                <Paragraph Margin="0,0,0,4">软件没有单独的“跳出循环”命令，用<Bold>判断 + 跳转到</Bold>组合即可在条件成立时提前结束循环，并可继续执行循环后面的命令。做法：把<Bold>循环</Bold>的 Count 设大（如 100000，或填 0 走安全上限）让循环持续运行；在循环体内放<Bold>判断</Bold>，Kind 选 VariableGreaterThan，VarName 填索引变量 i，Expected 填退出阈值（如 10，即满 10 轮后退出）；判断的 Then 里放<Bold>跳转到</Bold>，TargetLabel 填“退出循环”。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>关键：</Bold>在循环命令的后面、与循环<Bold>同级</Bold>放一个<Bold>标签</Bold>命令，Name 必须与跳转目标的 TargetLabel 完全一致（如“退出循环”）。标签只能在循环外——若放在循环体内部，跳转只会跳到循环内对应位置，不会退出循环。可打开“示例_条件退出循环”查看完整摆法。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>另一方案：</Bold>把 Then 里的“跳转到”换成<Bold>停止</Bold>命令，会终止整个脚本（包括工具栏“运行次数”设的所有轮次），运行结果为“脚本已手动停止”，循环外的命令不再执行。只想提前收工时用这个更省事。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>注意：</Bold>① 不要用 ExpressionTrue 写比较式（如 <InlineUIContainer><TextBlock Text="{}{}{}{i}} &gt;= 10" FontFamily="Consolas" Background="#FFF2F2F2"/></InlineUIContainer>），表达式求值器只支持 + - * / % 四则运算，不支持比较符，会解析失败导致条件恒不成立、循环跑满上限；大小判断请用 VariableGreaterThan / VariableEquals。② 跳转会<Bold>立即中断当前轮剩余命令</Bold>，判断之后的命令该轮不再执行，请安排好命令顺序。</Paragraph>
 
                 <Paragraph Style="{StaticResource H3}">变量与代码类命令</Paragraph>
                 <Paragraph Margin="0,0,0,4"><Bold>变量赋值</Bold> — <Bold>Name</Bold>：要赋值的变量名；<Bold>Expression</Bold>：计算表达式，结果存入该变量，例如 <InlineUIContainer><TextBlock Text="{}{}{}{i}} + 1" FontFamily="Consolas" Background="#FFF2F2F2"/></InlineUIContainer>。</Paragraph>

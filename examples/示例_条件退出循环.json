@@ -1,0 +1,70 @@
+{
+  "name": "示例_条件退出循环",
+  "isSelected": false,
+  "group": "示例",
+  "repeatCount": 1,
+  "commands": [
+    {
+      "type": "loop",
+      "count": 100000,
+      "indexVar": "i",
+      "waitMs": 0,
+      "body": [
+        {
+          "type": "text",
+          "value": "第 {{i}} 轮",
+          "method": "Unicode",
+          "id": "a1b2c3d4e5f640a1b2c3d4e5f640a101",
+          "enabled": true,
+          "label": "每轮执行的动作（可换成实际按键/点击）",
+          "comment": ""
+        },
+        {
+          "type": "if",
+          "condition": {
+            "kind": "VariableGreaterThan",
+            "value": "",
+            "varName": "i",
+            "expected": "3"
+          },
+          "then": [
+            {
+              "type": "goto",
+              "targetLabel": "退出循环",
+              "id": "a1b2c3d4e5f640a1b2c3d4e5f640a102",
+              "enabled": true,
+              "label": "条件成立：跳出循环",
+              "comment": ""
+            }
+          ],
+          "else": [],
+          "id": "a1b2c3d4e5f640a1b2c3d4e5f640a103",
+          "enabled": true,
+          "label": "判断 i 大于 3 时退出",
+          "comment": "用变量大于判断，不要在表达式成立里写 {{i}} >= 3"
+        }
+      ],
+      "id": "a1b2c3d4e5f640a1b2c3d4e5f640a104",
+      "enabled": true,
+      "label": "循环（次数设大，靠条件提前跳出）",
+      "comment": ""
+    },
+    {
+      "type": "label",
+      "name": "退出循环",
+      "id": "a1b2c3d4e5f640a1b2c3d4e5f640a105",
+      "enabled": true,
+      "label": "标签：退出循环（必须在循环外、与循环同级）",
+      "comment": "名称必须与上面“跳转到”的 TargetLabel 完全一致"
+    },
+    {
+      "type": "text",
+      "value": "已退出循环，当前 i = {{i}}",
+      "method": "Unicode",
+      "id": "a1b2c3d4e5f640a1b2c3d4e5f640a106",
+      "enabled": true,
+      "label": "退出后继续执行的命令",
+      "comment": ""
+    }
+  ]
+}

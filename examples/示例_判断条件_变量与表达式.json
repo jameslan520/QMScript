@@ -1,0 +1,147 @@
+{
+  "name": "示例_判断条件_变量与表达式",
+  "isSelected": false,
+  "group": "示例",
+  "repeatCount": 1,
+  "commands": [
+    {
+      "type": "setvar",
+      "name": "score",
+      "expression": "85",
+      "id": "a1b2c3d4e5f640a1b2c3d4e5f640b01",
+      "enabled": true,
+      "label": "准备变量 score = 85",
+      "comment": "先给变量赋值，后面的判断都基于它"
+    },
+    {
+      "type": "if",
+      "condition": { "kind": "Always", "value": "", "varName": "i", "expected": "" },
+      "then": [
+        {
+          "type": "text",
+          "value": "① 始终成立：这一句无条件执行",
+          "method": "Unicode",
+          "id": "a1b2c3d4e5f640a1b2c3d4e5f640b02",
+          "enabled": true,
+          "label": "Kind=Always，不需要填任何属性",
+          "comment": ""
+        }
+      ],
+      "else": [],
+      "id": "a1b2c3d4e5f640a1b2c3d4e5f640b03",
+      "enabled": true,
+      "label": "判断① 始终成立（Always）",
+      "comment": "Always 无条件成立，Value/VarName/Expected 都不用填"
+    },
+    {
+      "type": "if",
+      "condition": { "kind": "VariableEquals", "value": "", "varName": "score", "expected": "85" },
+      "then": [
+        {
+          "type": "text",
+          "value": "② 变量相等：score 等于 85，条件成立",
+          "method": "Unicode",
+          "id": "a1b2c3d4e5f640a1b2c3d4e5f640b04",
+          "enabled": true,
+          "label": "成立分支",
+          "comment": ""
+        }
+      ],
+      "else": [
+        {
+          "type": "text",
+          "value": "② 变量相等：不成立",
+          "method": "Unicode",
+          "id": "a1b2c3d4e5f640a1b2c3d4e5f640b05",
+          "enabled": true,
+          "label": "不成立分支",
+          "comment": ""
+        }
+      ],
+      "id": "a1b2c3d4e5f640a1b2c3d4e5f640b06",
+      "enabled": true,
+      "label": "判断② 变量相等（VariableEquals）",
+      "comment": "VarName=score，Expected=85。数值相等按数值比，85 与 85.0 视为相等；非数值按字符串比，区分大小写"
+    },
+    {
+      "type": "if",
+      "condition": { "kind": "VariableGreaterThan", "value": "", "varName": "score", "expected": "60" },
+      "then": [
+        {
+          "type": "text",
+          "value": "③ 变量大于：score > 60，成绩及格",
+          "method": "Unicode",
+          "id": "a1b2c3d4e5f640a1b2c3d4e5f640b07",
+          "enabled": true,
+          "label": "成立分支",
+          "comment": ""
+        }
+      ],
+      "else": [
+        {
+          "type": "text",
+          "value": "③ 变量大于：score 不大于 60，不及格",
+          "method": "Unicode",
+          "id": "a1b2c3d4e5f640a1b2c3d4e5f640b08",
+          "enabled": true,
+          "label": "不成立分支",
+          "comment": ""
+        }
+      ],
+      "id": "a1b2c3d4e5f640a1b2c3d4e5f640b09",
+      "enabled": true,
+      "label": "判断③ 变量大于（VariableGreaterThan）",
+      "comment": "VarName=score，Expected=60。两边都必须能解析为数字，否则条件不成立"
+    },
+    {
+      "type": "if",
+      "condition": { "kind": "ExpressionTrue", "value": "{{score}} * 2", "varName": "i", "expected": "" },
+      "then": [
+        {
+          "type": "text",
+          "value": "④ 表达式成立：{{score}} * 2 的结果非 0",
+          "method": "Unicode",
+          "id": "a1b2c3d4e5f640a1b2c3d4e5f640b10",
+          "enabled": true,
+          "label": "成立分支",
+          "comment": ""
+        }
+      ],
+      "else": [],
+      "id": "a1b2c3d4e5f640a1b2c3d4e5f640b11",
+      "enabled": true,
+      "label": "判断④ 表达式成立（ExpressionTrue）",
+      "comment": "Value 填表达式，结果非 0 即成立。只支持 + - * / % 与函数，不支持 > < == 比较符"
+    },
+    {
+      "type": "if",
+      "condition": { "kind": "ExpressionTrue", "value": "0", "varName": "i", "expected": "" },
+      "then": [
+        {
+          "type": "text",
+          "value": "表达式为 0 时不该出现这一句",
+          "method": "Unicode",
+          "id": "a1b2c3d4e5f640a1b2c3d4e5f640b12",
+          "enabled": true,
+          "label": "成立分支（本例不会执行）",
+          "comment": ""
+        }
+      ],
+      "else": [
+        {
+          "type": "text",
+          "value": "④ 表达式结果为 0：条件不成立，走 Else 分支",
+          "method": "Unicode",
+          "id": "a1b2c3d4e5f640a1b2c3d4e5f640b13",
+          "enabled": true,
+          "label": "不成立分支",
+          "comment": ""
+        }
+      ],
+      "id": "a1b2c3d4e5f640a1b2c3d4e5f640b14",
+      "enabled": true,
+      "label": "判断⑤ 表达式为 0（演示 Else）",
+      "comment": "表达式结果等于 0 视为不成立，演示条件不成立时走 Else"
+    }
+  ]
+}

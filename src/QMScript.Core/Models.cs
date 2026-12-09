@@ -198,8 +198,11 @@ public sealed class DelayCommand : ScriptCommand
 
 public sealed class LoopCommand : ScriptCommand
 {
-    [Description("循环执行次数。填 0 或负数时按 100000 次安全上限处理。")]
+    [Description("循环执行次数。填 0 或负数时按 100000 次安全上限处理。若填写了 CountExpression，则优先使用表达式结果。")]
     public int Count { get; set; } = 1;
+
+    [Description("循环次数表达式，支持 {{变量}} 与四则运算，如 {{n}} 或 {{n}} * 2。仅在进入循环时求值一次，循环中改变变量不会改变本轮次数；留空则使用 Count 数值；计算失败时回退到 Count。")]
+    public string CountExpression { get; set; } = "";
 
     [Description("每轮的索引变量名，默认 i，从 0 开始递增；可在表达式中用 {{i}} 引用当前轮次。")]
     public string IndexVar { get; set; } = "i";
@@ -211,12 +214,13 @@ public sealed class LoopCommand : ScriptCommand
     public List<ScriptCommand> Body { get; set; } = new();
 }
 
+[TypeConverter(typeof(ExpandableObjectConverter))]
 public sealed class ConditionSpec
 {
     [Description("判断类型：Always（始终成立）、WindowTitleContains（前台窗口标题包含关键词）、ForegroundProcessContains（前台进程名包含关键词）、VariableEquals（变量相等）、VariableGreaterThan（变量大于）、ExpressionTrue（表达式非 0）、ClipboardContains（剪贴板文本包含关键词）。")]
     public ConditionKind Kind { get; set; } = ConditionKind.Always;
 
-    [Description("关键词或表达式文本：WindowTitleContains / ForegroundProcessContains / ClipboardContains 时填包含关键词；ExpressionTrue 时填表达式，如 {{count}} > 8。")]
+    [Description("关键词或表达式文本：WindowTitleContains / ForegroundProcessContains / ClipboardContains 时填包含关键词；ExpressionTrue 时填表达式（仅支持 + - * / % 四则运算与 {{变量}}，不支持 > < == 比较符），如 {{count}} + 1。大小比较请用 VariableGreaterThan。")]
     public string Value { get; set; } = "";
 
     [Description("变量判断时的变量名，如 i、count。VariableEquals 与 VariableGreaterThan 使用。")]
@@ -224,6 +228,18 @@ public sealed class ConditionSpec
 
     [Description("变量比较的目标值。VariableEquals 按数值或字符串比较；VariableGreaterThan 按数值比较。")]
     public string Expected { get; set; } = "";
+
+    public override string ToString() => Kind switch
+    {
+        ConditionKind.Always => "始终成立",
+        ConditionKind.WindowTitleContains => $"标题包含“{Value}”",
+        ConditionKind.ForegroundProcessContains => $"进程包含“{Value}”",
+        ConditionKind.VariableEquals => $"{VarName} == {Expected}",
+        ConditionKind.VariableGreaterThan => $"{VarName} > {Expected}",
+        ConditionKind.ExpressionTrue => $"表达式：{Value}",
+        ConditionKind.ClipboardContains => $"剪贴板包含“{Value}”",
+        _ => Kind.ToString()
+    };
 }
 
 public sealed class IfCommand : ScriptCommand
