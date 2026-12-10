@@ -33,6 +33,7 @@ public partial class MainWindow : Window, IRunProgress
     private const int HotkeyStop = 3;
     private const int HotkeyMeasure = 4;
     private const int HotkeyColor = 5;
+    private const int HotkeyShowWindow = 6;
 
     private sealed class BranchTag
     {
@@ -74,6 +75,7 @@ public partial class MainWindow : Window, IRunProgress
     private PasswordGeneratorWindow? _passwordWindow;
     private readonly WindowManager _windowManager = new();
     private readonly ScreenColorProbe _colorProbe = new();
+    private readonly GridCellLocator _gridCellLocator = new();
     private readonly TextSnippetProvider _snippetProvider;
     private int _runIndex;
     private int _runTotal;
@@ -140,10 +142,14 @@ public partial class MainWindow : Window, IRunProgress
 
     private void AboutMenuItem_Click(object sender, RoutedEventArgs e)
     {
+        // 版本号从程序集动态读取，避免与发布版本不一致；同时区分绿色版/安装版。
+        var ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
+        var versionText = ver != null ? $"{ver.Major}.{ver.Minor}.{ver.Build}" : "未知";
+        var edition = AppPaths.IsPortable ? "绿色便携版" : "安装版";
         MessageBox.Show(
             "键鼠精灵\n\n" +
             "Windows 平台宏 / 自动化工具：录制键盘鼠标、可视化编辑脚本、全局热键回放。\n\n" +
-            "版本：1.0  绿色便携版 win-x64\n" +
+            $"版本：{versionText}  {edition}  win-x64\n" +
             "脚本与设置全程本地保存，不联网。",
             "关于键鼠精灵", MessageBoxButton.OK, MessageBoxImage.Information);
     }
@@ -323,13 +329,15 @@ public partial class MainWindow : Window, IRunProgress
             [HotkeyRun] = _settings.RunHotkey,
             [HotkeyStop] = _settings.StopHotkey,
             [HotkeyMeasure] = _settings.MeasureHotkey,
-            [HotkeyColor] = _settings.ColorHotkey
+            [HotkeyColor] = _settings.ColorHotkey,
+            [HotkeyShowWindow] = _settings.ShowWindowHotkey
         };
         var failed = _hotkeys.RegisterAll(combos);
         RecordHotkeyBox.Text = _settings.RecordHotkey;
         RunHotkeyBox.Text = _settings.RunHotkey;
         StopHotkeyBox.Text = _settings.StopHotkey;
-        HotkeyHintText.Text = $"全局热键：{_settings.RecordHotkey} 录制 · {_settings.RunHotkey} 运行 · {_settings.StopHotkey} 停止 · {_settings.MeasureHotkey} 测距 · {_settings.ColorHotkey} 取色";
+        ShowWindowHotkeyBox.Text = _settings.ShowWindowHotkey;
+        HotkeyHintText.Text = $"全局热键：{_settings.RecordHotkey} 录制 · {_settings.RunHotkey} 运行 · {_settings.StopHotkey} 停止 · {_settings.MeasureHotkey} 测距 · {_settings.ColorHotkey} 取色 · {_settings.ShowWindowHotkey} 显示主窗口";
         HotkeyErrorText.Text = failed.Count > 0
             ? "注册失败，可能被其他软件占用：" + string.Join("、", failed.Values)
             : "";
@@ -358,7 +366,20 @@ public partial class MainWindow : Window, IRunProgress
             case HotkeyStop: StopRun(); break;
             case HotkeyMeasure: OpenOrCaptureMeasure(); break;
             case HotkeyColor: OpenOrCaptureColor(); break;
+            case HotkeyShowWindow: ShowMainWindow(); break;
         }
+    }
+
+    /// <summary>全局热键：把主窗口显示到前台（若隐藏到托盘或最小化则恢复）。</summary>
+    private void ShowMainWindow()
+    {
+        Dispatcher.Invoke(() =>
+        {
+            if (!IsVisible) Show();
+            if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+            Activate();
+            _tracker?.Refresh();
+        });
     }
 
     private void ToggleWindow()
@@ -473,7 +494,7 @@ public partial class MainWindow : Window, IRunProgress
                 _runIndex++;
                 SetRunBadge(true, $"运行中 {_runIndex}/{_runTotal}");
                 SetStatus($"正在运行：{document.Name}（{_runIndex}/{_runTotal}）");
-                var engine = new ScriptEngine(injector, probe, logger, this, focusLocator: _focusLocator, windowManager: _windowManager, colorProbe: _colorProbe, textSnippetProvider: _snippetProvider);
+                var engine = new ScriptEngine(injector, probe, logger, this, focusLocator: _focusLocator, windowManager: _windowManager, colorProbe: _colorProbe, textSnippetProvider: _snippetProvider, gridCellLocator: _gridCellLocator);
                 var result = await engine.RunAsync(document, _runCts.Token).ConfigureAwait(true);
                 SetStatus($"脚本 {document.Name} 结束：{result.Message}；执行 {result.Executed} 步，用时 {result.ElapsedMs} ms。");
             }
@@ -579,6 +600,44 @@ public partial class MainWindow : Window, IRunProgress
             SaveScripts();
         }
         RefreshGroupBox();
+    }
+
+    /// <summary>
+    /// 从脚本目录增量加载外部新增的 .json 脚本（程序启动后手动放进目录的文件）。
+    /// 按脚本名去重：内存中已存在的同名脚本不覆盖，避免丢失正在编辑的内容。
+    /// </summary>
+    private void RefreshScriptsFromDisk()
+    {
+        int added = 0;
+        var known = new HashSet<string>(_scripts.Select(s => s.Name), StringComparer.OrdinalIgnoreCase);
+        foreach (var file in Directory.GetFiles(_scriptsDir, "*.json"))
+        {
+            try
+            {
+                string json = File.ReadAllText(file);
+                var doc = ScriptSerializer.FromJson(json);
+                if (doc == null) continue;
+                if (string.IsNullOrWhiteSpace(doc.Name)) doc.Name = Path.GetFileNameWithoutExtension(file);
+                if (known.Contains(doc.Name)) continue;
+                if (!json.Contains("\"group\"", StringComparison.OrdinalIgnoreCase) &&
+                    Path.GetFileNameWithoutExtension(file).StartsWith("示例_", StringComparison.Ordinal))
+                    doc.Group = ExampleGroup;
+                _scripts.Add(doc);
+                known.Add(doc.Name);
+                added++;
+            }
+            catch { }
+        }
+        RefreshGroupBox();
+        RefreshScriptList();
+        SetStatus(added > 0
+            ? $"已从脚本目录载入 {added} 个新脚本。"
+            : "脚本目录无新增文件（已存在的脚本不会被覆盖）。");
+    }
+
+    private void RefreshScriptsButton_Click(object sender, RoutedEventArgs e)
+    {
+        RefreshScriptsFromDisk();
     }
 
     private void SaveScripts()
@@ -831,12 +890,17 @@ public partial class MainWindow : Window, IRunProgress
             HotkeyCommand hotkey => $"组合键 {string.Join("+", hotkey.Keys)}",
             TextCommand text => $"文本 \"{text.Value}\"",
             FocusMoveCommand focus => $"移到焦点({focus.Mode}) 偏移({focus.OffsetX},{focus.OffsetY})",
+            GridCellClickCommand grid => $"表格焦点点击 [{grid.ClickButton}] 标题“{grid.TableTitle}”{(grid.ClickButton == GridClickButton.None ? "（仅移动）" : $" 点击前延时{grid.DelayBeforeClickMs}ms{(grid.DownUpDelayMs > 0 ? $" 按住{grid.DownUpDelayMs}ms" : "")}")}",
             MouseCommand mouse => mouse.Action switch
             {
                 QMScript.Core.MouseAction.Move => $"鼠标移动到 ({mouse.X},{mouse.Y})",
                 QMScript.Core.MouseAction.MoveRelative => $"鼠标相对移动 ({mouse.OffsetX},{mouse.OffsetY})",
                 QMScript.Core.MouseAction.WheelUp or QMScript.Core.MouseAction.WheelDown => $"鼠标 {mouse.Action} x{mouse.WheelAmount}",
-                _ => (mouse.X != 0 || mouse.Y != 0) ? $"鼠标 {mouse.Action} @({mouse.X},{mouse.Y})" : $"鼠标 {mouse.Action}（当前位置）"
+                QMScript.Core.MouseAction.LeftDown or QMScript.Core.MouseAction.RightDown or QMScript.Core.MouseAction.MiddleDown or QMScript.Core.MouseAction.LeftUp or QMScript.Core.MouseAction.RightUp or QMScript.Core.MouseAction.MiddleUp =>
+                    (mouse.X != 0 || mouse.Y != 0) ? $"鼠标 {mouse.Action} @({mouse.X},{mouse.Y})" : $"鼠标 {mouse.Action}（当前位置）",
+                _ => (mouse.DownUpDelayMs > 0)
+                    ? ((mouse.X != 0 || mouse.Y != 0) ? $"鼠标 {mouse.Action} @({mouse.X},{mouse.Y}) 按住{mouse.DownUpDelayMs}ms" : $"鼠标 {mouse.Action}（当前位置）按住{mouse.DownUpDelayMs}ms")
+                    : ((mouse.X != 0 || mouse.Y != 0) ? $"鼠标 {mouse.Action} @({mouse.X},{mouse.Y})" : $"鼠标 {mouse.Action}（当前位置）")
             },
             DelayCommand delay => $"延时 {delay.Ms} ms",
             LoopCommand loop => $"循环 {loop.Count} 次",
@@ -915,6 +979,8 @@ public partial class MainWindow : Window, IRunProgress
         22 => new GetColorCommand(),
         23 => new PasswordCommand(),
         24 => new TextSnippetCommand(),
+        25 => new GridCellClickCommand(),
+        26 => new StopCommand(),
         _ => new StopCommand()
     };
 
@@ -1779,10 +1845,12 @@ public partial class MainWindow : Window, IRunProgress
             case "record": _settings.RecordHotkey = dialog.CapturedCombo!; break;
             case "run": _settings.RunHotkey = dialog.CapturedCombo!; break;
             case "stop": _settings.StopHotkey = dialog.CapturedCombo!; break;
+            case "showwindow": _settings.ShowWindowHotkey = dialog.CapturedCombo!; break;
         }
         RecordHotkeyBox.Text = _settings.RecordHotkey;
         RunHotkeyBox.Text = _settings.RunHotkey;
         StopHotkeyBox.Text = _settings.StopHotkey;
+        ShowWindowHotkeyBox.Text = _settings.ShowWindowHotkey;
         SetStatus($"已捕获 {dialog.CapturedCombo}，点击“应用热键”后生效。");
     }
 
@@ -1791,6 +1859,7 @@ public partial class MainWindow : Window, IRunProgress
         _settings.RecordHotkey = RecordHotkeyBox.Text.Trim();
         _settings.RunHotkey = RunHotkeyBox.Text.Trim();
         _settings.StopHotkey = StopHotkeyBox.Text.Trim();
+        _settings.ShowWindowHotkey = ShowWindowHotkeyBox.Text.Trim();
         _settings.Save();
         ApplyHotkeys();
         SetStatus("热键设置已保存并生效。");
@@ -1800,7 +1869,7 @@ public partial class MainWindow : Window, IRunProgress
     {
         var result = MessageBox.Show(
             "恢复默认设置将执行以下操作：\n\n" +
-            "1. 全局热键恢复为默认值（录制 Ctrl+Alt+Shift+R / 运行 Ctrl+Alt+Shift+S / 停止 Ctrl+Alt+Shift+Q / 测距 Ctrl+Alt+Shift+M）\n" +
+            "1. 全局热键恢复为默认值（录制 Ctrl+Alt+Shift+R / 运行 Ctrl+Alt+Shift+S / 停止 Ctrl+Alt+Shift+Q / 测距 Ctrl+Alt+Shift+M / 显示主窗口 Ctrl+Alt+Shift+W）\n" +
             "2. 重新生成内置示例脚本（已存在的同名示例将被覆盖）\n" +
             "3. 恢复内置“使用说明.txt”\n\n" +
             "你自建的脚本不会被删除。是否继续？",
@@ -1815,6 +1884,7 @@ public partial class MainWindow : Window, IRunProgress
         _settings.StopHotkey = "Ctrl+Alt+Shift+Q";
         _settings.MeasureHotkey = "Ctrl+Alt+Shift+M";
         _settings.ColorHotkey = "Ctrl+Alt+Shift+C";
+        _settings.ShowWindowHotkey = "Ctrl+Alt+Shift+W";
         _settings.ScriptGroups = new();
         _settings.Save();
         ApplyHotkeys();

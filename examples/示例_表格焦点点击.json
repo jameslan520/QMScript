@@ -1,0 +1,44 @@
+{
+  "name": "示例_表格焦点点击",
+  "isSelected": false,
+  "group": "示例",
+  "repeatCount": 1,
+  "commands": [
+    {
+      "type": "gridcellclick",
+      "tableTitle": "全局变量表",
+      "clickButton": "Left",
+      "continueOnError": true,
+      "id": "b1c2d3e4f5a640a1b2c3d4e5f640c01",
+      "enabled": true,
+      "label": "点击全局变量表当前选中单元格",
+      "comment": "先在 STEP 7 里选中目标单元格再运行；延时300ms防止首次点空",
+      "delayBeforeClickMs": 300,
+      "viewClass": "AfxWnd"
+    },
+    {
+      "type": "gridcellclick",
+      "tableTitle": "全局变量表",
+      "clickButton": "Double",
+      "continueOnError": true,
+      "id": "b1c2d3e4f5a640a1b2c3d4e5f640c02",
+      "enabled": false,
+      "label": "（可选）双击选中单元格",
+      "comment": "把 ClickButton 改成 Double 可双击；右键用 Right。需要时把 Enabled 改为 True",
+      "delayBeforeClickMs": 150,
+      "viewClass": "AfxWnd"
+    },
+    {
+      "type": "gridcellclick",
+      "tableTitle": "全局变量表",
+      "clickButton": "None",
+      "delayBeforeClickMs": 0,
+      "viewClass": "AfxWnd",
+      "continueOnError": true,
+      "id": "b1c2d3e4f5a640a1b2c3d4e5f640c03",
+      "enabled": false,
+      "label": "（可选）仅移动鼠标到选中单元格不点击",
+      "comment": "ClickButton=None 只把鼠标移到焦点；需要时把 Enabled 改为 True"
+    }
+  ]
+}

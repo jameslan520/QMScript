@@ -5,7 +5,13 @@ namespace QMScript.Core;
 
 public enum KeyAction { Press, Down, Up }
 public enum TextMethod { Unicode, ScanCode, Clipboard }
-public enum MouseAction { Move, MoveRelative, LeftClick, RightClick, MiddleClick, DoubleClick, WheelUp, WheelDown }
+public enum MouseAction
+{
+    Move, MoveRelative,
+    LeftClick, RightClick, MiddleClick, DoubleClick,
+    LeftDown, LeftUp, RightDown, RightUp, MiddleDown, MiddleUp,
+    WheelUp, WheelDown
+}
 public enum FocusMoveMode { Center, ClickablePoint }
 public enum ConditionKind { Always, WindowTitleContains, ForegroundProcessContains, VariableEquals, VariableGreaterThan, ExpressionTrue, ClipboardContains }
 public enum ScriptLanguage { JavaScript, CSharp }
@@ -19,6 +25,7 @@ public enum WindowTargetKind { Foreground, Handle, TitleContains, ProcessContain
 public enum SequenceBase { Decimal, Octal, Hexadecimal }
 public enum SequenceEndMode { ByCount, ByEnd }
 public enum ColorValueFormat { Hex, Rgb, DecimalRgb, Bgr }
+public enum GridClickButton { Left, Right, Double, None }
 
 [Flags]
 public enum PasswordCharKind
@@ -85,6 +92,7 @@ public sealed class KeyNameConverter : StringConverter
 [JsonDerivedType(typeof(TextCommand), "text")]
 [JsonDerivedType(typeof(MouseCommand), "mouse")]
 [JsonDerivedType(typeof(FocusMoveCommand), "focusmove")]
+[JsonDerivedType(typeof(GridCellClickCommand), "gridcellclick")]
 [JsonDerivedType(typeof(DelayCommand), "delay")]
 [JsonDerivedType(typeof(LoopCommand), "loop")]
 [JsonDerivedType(typeof(IfCommand), "if")]
@@ -151,7 +159,7 @@ public sealed class TextCommand : ScriptCommand
 
 public sealed class MouseCommand : ScriptCommand
 {
-    [Description("鼠标动作：Move = 移动到指定绝对坐标 X/Y；MoveRelative = 在当前光标位置基础上按 OffsetX/OffsetY 相对移动（无需填 X/Y）；LeftClick/RightClick/MiddleClick/DoubleClick = 点击；WheelUp/WheelDown = 滚轮。")]
+    [Description("鼠标动作：Move = 移动到指定绝对坐标 X/Y；MoveRelative = 在当前光标位置基础上按 OffsetX/OffsetY 相对移动（无需填 X/Y）；LeftClick/RightClick/MiddleClick/DoubleClick = 点击（按住时长见 DownUpDelayMs）；LeftDown/LeftUp、RightDown/RightUp、MiddleDown/MiddleUp = 单独按下与弹起（可配合“延时”命令实现任意按住时长与拖拽）；WheelUp/WheelDown = 滚轮。")]
     public MouseAction Action { get; set; } = MouseAction.LeftClick;
 
     [Description("绝对坐标的横坐标（屏幕像素，左上角为 0）。仅 Move 与点击命令使用；点击时 X 与 Y 都为 0 表示在“当前光标位置”直接点击。")]
@@ -168,6 +176,9 @@ public sealed class MouseCommand : ScriptCommand
 
     [Description("滚轮滚动的格数（1 格 = 120 单位）。仅 WheelUp / WheelDown 使用。")]
     public int WheelAmount { get; set; } = 1;
+
+    [Description("点击动作中“按下”与“弹起”之间保持的毫秒数（按住时长），默认 0 = 立即弹起（与旧行为一致）。适当增大可让目标程序更可靠地识别点击，例如自绘勾选框可设为 50~200。仅 LeftClick/RightClick/MiddleClick/DoubleClick 使用；单独 Down/Up 动作请用“延时”命令控制间隔。")]
+    public int DownUpDelayMs { get; set; }
 }
 
 /// <summary>把鼠标移动到当前键盘焦点所在元素的中心（或可点击点）。
@@ -185,6 +196,31 @@ public sealed class FocusMoveCommand : ScriptCommand
 
     [Description("获取焦点位置的等待超时毫秒，默认 1000；超时仍未取到有效位置则跳过该命令并记录状态栏。")]
     public int TimeoutMs { get; set; } = 1000;
+}
+
+/// <summary>
+/// 点击自绘表格的当前选中单元格：按标题定位表格窗格，截图识别深色实线选中框，移到其中心并点击。
+/// 适用于 STEP 7-Micro/WIN SMART 等不暴露 UIA/MSAA 焦点信息的老式自绘网格。
+/// </summary>
+public sealed class GridCellClickCommand : ScriptCommand
+{
+    [Description("表格窗格的标题关键词（包含匹配），默认“全局变量表”。窗口停靠在任意方向都能通过标题定位；例如“全局变量表”“符号表”。")]
+    public string TableTitle { get; set; } = "全局变量表";
+
+    [Description("识别到选中框后的点击方式：Left 左键单击（勾选框常用）、Right 右键、Double 双击、None 只移动鼠标到焦点不点击。")]
+    public GridClickButton ClickButton { get; set; } = GridClickButton.Left;
+
+    [Description("鼠标移动到焦点位置后、执行点击前停留的毫秒数，默认 150。适当增大可避免自绘表格来不及处理鼠标移动而点空。")]
+    public int DelayBeforeClickMs { get; set; } = 150;
+
+    [Description("点击时“按下”与“弹起”之间保持的毫秒数，默认 0 = 立即弹起。自绘勾选框若单击不生效，可试试 50~200。")]
+    public int DownUpDelayMs { get; set; }
+
+    [Description("高级：表格数据视图的窗口类名关键词（包含匹配），默认“AfxWnd”。STEP 7 的数据视图是 AfxWnd140；一般留空即可，仅在自动识别选错视图时才改。")]
+    public string ViewClass { get; set; } = "AfxWnd";
+
+    [Description("找不到表格或未识别到选中框时，是否仅记录状态栏日志而不中断脚本，默认 True。")]
+    public bool ContinueOnError { get; set; } = true;
 }
 
 public sealed class DelayCommand : ScriptCommand

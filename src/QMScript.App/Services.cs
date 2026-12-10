@@ -81,6 +81,10 @@ public sealed class AppInputInjector : IInputInjector
     }
 
     public void Mouse(MouseCommand command) => _inner.Mouse(command);
+
+    public void MouseButtonDown(string button) => _inner.MouseButtonDown(button);
+
+    public void MouseButtonUp(string button) => _inner.MouseButtonUp(button);
 }
 
 public sealed class TextLogger : IRunLogger

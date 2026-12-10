@@ -54,6 +54,8 @@
                         ToolTip="从剪贴板导入脚本（作为新脚本）"/>
                 <Button x:Name="SaveButton" Content="保存" MinWidth="52" Margin="0,0,4,4" Click="SaveButton_Click"
                         ToolTip="保存当前脚本（脚本自动保存到数据目录，绿色版为程序目录 Data 文件夹）"/>
+                <Button x:Name="RefreshScriptsButton" Content="刷新" MinWidth="52" Margin="0,0,4,4" Click="RefreshScriptsButton_Click"
+                        ToolTip="重新读取脚本目录，显示外部新增的脚本文件"/>
                 <Button x:Name="ManageGroupsButton" Content="分组管理" MinWidth="72" Margin="0,0,4,4" Click="ManageGroupsButton_Click"
                         ToolTip="新增、重命名或删除脚本分组"/>
                 <Button x:Name="ManageSnippetsButton" Content="片段管理" MinWidth="72" Margin="0,0,4,4" Click="ManageSnippetsMenuItem_Click"
@@ -167,6 +169,7 @@
                     <ComboBoxItem Content="取色"/>
                     <ComboBoxItem Content="生成密码"/>
                     <ComboBoxItem Content="常用文本片段"/>
+                    <ComboBoxItem Content="表格焦点点击"/>
                     <ComboBoxItem Content="停止"/>
                 </ComboBox>
                 <Button x:Name="AddCommandButton" Content="添加命令" Click="AddCommandButton_Click"/>
@@ -241,6 +244,7 @@
                                 <RowDefinition Height="36"/>
                                 <RowDefinition Height="36"/>
                                 <RowDefinition Height="36"/>
+                                <RowDefinition Height="36"/>
                             </Grid.RowDefinitions>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="90"/>
@@ -256,6 +260,9 @@
                             <TextBlock Grid.Row="2" Grid.Column="0" Text="紧急停止" VerticalAlignment="Center"/>
                             <TextBox x:Name="StopHotkeyBox" Grid.Row="2" Grid.Column="1" Text="Ctrl+Alt+Shift+Q" VerticalAlignment="Center"/>
                             <Button Grid.Row="2" Grid.Column="2" Content="捕获" Tag="stop" Click="CaptureHotkeyButton_Click"/>
+                            <TextBlock Grid.Row="3" Grid.Column="0" Text="显示主窗口" VerticalAlignment="Center"/>
+                            <TextBox x:Name="ShowWindowHotkeyBox" Grid.Row="3" Grid.Column="1" Text="Ctrl+Alt+Shift+W" VerticalAlignment="Center"/>
+                            <Button Grid.Row="3" Grid.Column="2" Content="捕获" Tag="showwindow" Click="CaptureHotkeyButton_Click"/>
                         </Grid>
                         <TextBlock x:Name="HotkeyErrorText" Margin="0,12,0,0" TextWrapping="Wrap"
                                    Foreground="OrangeRed" FontSize="12"/>

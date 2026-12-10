@@ -30,6 +30,41 @@
             <Button Content="重置" Click="Reset_Click" MinWidth="60" Margin="0,0,6,6"/>
             <Button Content="关闭" Click="Close_Click" MinWidth="60" Margin="0,0,6,6"/>
         </WrapPanel>
+
+        <Border Background="#FFF2F9F2" BorderBrush="#FF9DC29C" BorderThickness="1" Padding="10" Margin="0,10,0,0">
+            <StackPanel>
+                <TextBlock Text="表格网格测量（STEP 7 等自绘表格）" FontSize="13" FontWeight="Bold" Foreground="#FF2E6B2E" Margin="0,0,0,6"/>
+                <TextBlock Text="自动截图识别表格网格线，精确测出相邻行的行距与相邻列的列宽（像素）。测量时表格须完整可见、不被遮挡。"
+                           TextWrapping="Wrap" FontSize="11" Foreground="#FF666666" Margin="0,0,0,8"/>
+                <Grid Margin="0,0,0,6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="标题关键词" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <TextBox x:Name="GridTitleBox" Grid.Column="1" Text="全局变量表" VerticalAlignment="Center"/>
+                    <Button Grid.Column="2" Content="测量网格" Click="MeasureGrid_Click" MinWidth="80" Margin="6,0,0,0"/>
+                </Grid>
+                <TextBlock x:Name="GridClassLabel" Text="视图类名" Visibility="Collapsed"/>
+                <TextBlock x:Name="GridMetricsText" Text="网格间距：未测量" FontFamily="Consolas" FontSize="12" Foreground="#FF2E6B2E" Margin="0,2,0,4"/>
+                <TextBlock x:Name="GridCalcText" Text="从当前起点推算：—" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12" Foreground="#FF1F4E79"/>
+                <Grid Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="50"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="50"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="下移行数" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                    <TextBox x:Name="RowsBox" Grid.Column="1" Text="1" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="2" Text="右移列数" VerticalAlignment="Center" Margin="8,0,4,0"/>
+                    <TextBox x:Name="ColsBox" Grid.Column="3" Text="0" VerticalAlignment="Center"/>
+                    <Button Grid.Column="4" Content="插入推算的相对移动" Click="InsertGridMove_Click" MinWidth="130" Margin="8,0,0,0"/>
+                </Grid>
+            </StackPanel>
+        </Border>
     </StackPanel>
     </ScrollViewer>
 </Window>

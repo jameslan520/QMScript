@@ -57,6 +57,24 @@ public sealed class InputInjector : IInputInjector
                 Click(command, "Left");
                 Click(command, "Left");
                 break;
+            case MouseAction.LeftDown:
+                Win32.MouseButton(true, "Left");
+                break;
+            case MouseAction.LeftUp:
+                Win32.MouseButton(false, "Left");
+                break;
+            case MouseAction.RightDown:
+                Win32.MouseButton(true, "Right");
+                break;
+            case MouseAction.RightUp:
+                Win32.MouseButton(false, "Right");
+                break;
+            case MouseAction.MiddleDown:
+                Win32.MouseButton(true, "Middle");
+                break;
+            case MouseAction.MiddleUp:
+                Win32.MouseButton(false, "Middle");
+                break;
             case MouseAction.WheelUp:
                 Win32.MouseWheel(Math.Max(1, command.WheelAmount));
                 break;
@@ -65,6 +83,10 @@ public sealed class InputInjector : IInputInjector
                 break;
         }
     }
+
+    public void MouseButtonDown(string button) => Win32.MouseButton(true, button);
+
+    public void MouseButtonUp(string button) => Win32.MouseButton(false, button);
 
     private static void Click(MouseCommand command, string button)
     {

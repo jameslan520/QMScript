@@ -10,6 +10,7 @@ public sealed class AppSettings
     public string StopHotkey { get; set; } = "Ctrl+Alt+Shift+Q";
     public string MeasureHotkey { get; set; } = "Ctrl+Alt+Shift+M";
     public string ColorHotkey { get; set; } = "Ctrl+Alt+Shift+C";
+    public string ShowWindowHotkey { get; set; } = "Ctrl+Alt+Shift+W";
     public List<string> ScriptGroups { get; set; } = new();
     public List<CodeTemplate> CodeTemplates { get; set; } = new();
     public List<TextSnippet> TextSnippets { get; set; } = new();

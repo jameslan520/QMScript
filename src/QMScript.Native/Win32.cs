@@ -229,11 +229,12 @@ public static class Win32
 
     public static void MoveMouseRelative(int dx, int dy)
     {
-        var input = new INPUT { type = INPUT_MOUSE };
-        input.U.mi.dx = dx;
-        input.U.mi.dy = dy;
-        input.U.mi.dwFlags = MOUSEEVENTF_MOVE;
-        SendInput(1, new[] { input }, Marshal.SizeOf<INPUT>());
+        // 不能用 MOUSEEVENTF_MOVE 相对移动：它受 Windows「提高指针精确度」（鼠标加速）影响，
+        // 发送 23 个单位实际可能移动 40+ 像素，导致按网格行距逐行点击时严重错位。
+        // 改为读取当前光标位置 + 偏移 → 走绝对移动（MOUSEEVENTF_ABSOLUTE + SetCursorPos 兜底），
+        // 绝对移动不受鼠标加速影响，能保证「相对移动 N 像素」精确等于 N。
+        var pos = GetCursorPosition();
+        MoveMouse(pos.X + dx, pos.Y + dy);
     }
 
     public static void MouseButton(bool down, string button)

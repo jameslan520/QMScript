@@ -57,8 +57,9 @@
                 <Paragraph Margin="0,0,0,4"><Bold>Ctrl+Alt+Shift+Q</Bold> — 紧急停止</Paragraph>
                 <Paragraph Margin="0,0,0,4"><Bold>Ctrl+Alt+Shift+M</Bold> — 鼠标测距取点（打开“工具 → 鼠标测距”后，第一次记录起点、第二次记录终点）</Paragraph>
                 <Paragraph Margin="0,0,0,4"><Bold>Ctrl+Alt+Shift+C</Bold> — 屏幕颜色拾取 / 重新取样</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>Ctrl+Alt+Shift+W</Bold> — 显示主窗口（最小化或收起到托盘后，按此键立刻唤回前台）</Paragraph>
                 <Paragraph Foreground="#FF666666" Margin="0,4,0,0">
-                    录制 / 运行 / 停止三个热键可在“热键设置”页修改并点“应用热键”生效；测距取点默认 Ctrl+Alt+Shift+M、取色默认 Ctrl+Alt+Shift+C。若提示冲突，换一组按键即可。
+                    录制 / 运行 / 停止 / 显示主窗口四个热键可在“热键设置”页修改并点“应用热键”生效；测距取点默认 Ctrl+Alt+Shift+M、取色默认 Ctrl+Alt+Shift+C。若提示冲突，换一组按键即可。
                 </Paragraph>
 
                 <Paragraph Style="{StaticResource H2}">三、脚本列表与管理</Paragraph>
@@ -212,8 +213,9 @@
                 <Paragraph Margin="0,0,0,4"><Bold>文本</Bold> — <Bold>Value</Bold>：要录入的文本，支持 <InlineUIContainer><TextBlock Text="{}{}{}{变量}}" FontFamily="Consolas" Background="#FFF2F2F2"/></InlineUIContainer> 展开为变量当前值，换行会转成回车。<LineBreak/><Bold>Method</Bold>：文本注入方式，当前版本统一按 Unicode 注入，该属性保留用于兼容旧脚本。<LineBreak/><Bold>TrimVariables</Bold>：展开变量时是否自动去掉尾部空白，默认 True。</Paragraph>
 
                 <Paragraph Style="{StaticResource H3}">鼠标类命令</Paragraph>
-                <Paragraph Margin="0,0,0,4"><Bold>Action</Bold> 决定动作类型：<LineBreak/><Bold>Move</Bold> 移动到绝对坐标 X/Y；<LineBreak/><Bold>MoveRelative</Bold> 在当前光标位置上按 OffsetX/OffsetY 相对移动；<LineBreak/><Bold>LeftClick / RightClick / MiddleClick / DoubleClick</Bold> 单击或双击；<LineBreak/><Bold>WheelUp / WheelDown</Bold> 滚轮上下滚动。</Paragraph>
-                <Paragraph Margin="0,0,0,4"><Bold>X / Y</Bold>：绝对坐标（屏幕像素，左上角为 0），仅供 Move 与点击命令使用。点击命令中 X 与 Y 都为 0 时，表示在“当前光标位置”直接点击。<LineBreak/><Bold>OffsetX / OffsetY</Bold>：相对移动的横/纵偏移像素，正数分别向右、向下，负数向左、向上，仅供 MoveRelative 使用。<LineBreak/><Bold>WheelAmount</Bold>：滚轮格数（1 格 = 120 单位），仅供滚轮命令使用。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>Action</Bold> 决定动作类型：<LineBreak/><Bold>Move</Bold> 移动到绝对坐标 X/Y；<LineBreak/><Bold>MoveRelative</Bold> 在当前光标位置上按 OffsetX/OffsetY 相对移动；<LineBreak/><Bold>LeftClick / RightClick / MiddleClick / DoubleClick</Bold> 单击或双击；<LineBreak/><Bold>LeftDown / LeftUp、RightDown / RightUp、MiddleDown / MiddleUp</Bold> 单独按下 / 弹起某个键（可跨命令配合延时实现“按住再松开”）；<LineBreak/><Bold>WheelUp / WheelDown</Bold> 滚轮上下滚动。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>X / Y</Bold>：绝对坐标（屏幕像素，左上角为 0），仅供 Move 与点击命令使用。点击命令中 X 与 Y 都为 0 时，表示在“当前光标位置”直接点击；单独 Down/Up 命令若填了 X/Y，会先移动到该位置再按下/弹起，X/Y 都为 0 则在当前位置操作。<LineBreak/><Bold>OffsetX / OffsetY</Bold>：相对移动的横/纵偏移像素，正数分别向右、向下，负数向左、向上，仅供 MoveRelative 使用。<LineBreak/><Bold>WheelAmount</Bold>：滚轮格数（1 格 = 120 单位），仅供滚轮命令使用。<LineBreak/><Bold>DownUpDelayMs</Bold>：点击时“按下”与“弹起”之间保持的毫秒数，默认 0 表示立即弹起（与旧版行为一致）；自绘控件（如 STEP 7 勾选框）若单击不生效，可设为 50~200 试试。仅对 LeftClick/RightClick/MiddleClick/DoubleClick 有效。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>单独的按下 / 弹起用法</Bold>：需要自定义按住时长或拖动时，添加“鼠标 → LeftDown”（按下），中间插入“延时”命令，再加“鼠标 → LeftUp”（松开）。这样按住时长完全由延时命令控制。若只是想让一次点击“按住一会儿”，直接用点击命令的 <Bold>DownUpDelayMs</Bold> 更省事。</Paragraph>
 
                 <Paragraph Style="{StaticResource H3}">鼠标相对移动（无需先指定绝对坐标）</Paragraph>
                 <Paragraph Margin="0,0,0,4">1. 添加一条“鼠标”命令，把 <Bold>Action</Bold> 设为 <Bold>MoveRelative</Bold>。</Paragraph>
@@ -221,6 +223,12 @@
                 <Paragraph Margin="0,0,0,4">3. 若移动后要点击，再添加一条“鼠标”命令，<Bold>Action</Bold> 选 LeftClick，并把 X / Y 都保持为 0，即可在移动后的当前位置点击。</Paragraph>
                 <Paragraph Margin="0,0,0,4">4. 多条 MoveRelative 会依次以前一条结束后的位置为基准，可组合出“右移 30 → 下移 20 → 点击”这类流程。这种方式完全不需要知道目标控件的屏幕绝对坐标，窗口位置变化后也能照常运行。</Paragraph>
                 <Paragraph Foreground="#FF666666" Margin="0,4,0,4" FontSize="12">提示：相对移动通过 Windows 注入鼠标位移实现；若实际像素距离与填写值不一致，可在 Windows 鼠标设置中关闭“提高指针精确度”。</Paragraph>
+
+                <Paragraph Style="{StaticResource H3}">表格焦点点击（自绘表格的选中单元格）</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>用途</Bold>：在命令类型下拉框选“表格焦点点击”。<LineBreak/>用于 STEP 7-Micro/WIN SMART 这类<Bold>自绘表格</Bold>——它们的网格不向 Windows 暴露焦点单元格（UIA 树为空、MSAA 取焦点会崩溃），所以普通的“移到焦点”拿不到选中格。本命令改为：按标题找到表格窗口 → 截取表格 → 识别选中格的深色实线边框 → 点击其中心。适合自动勾选“保持/绑定”等复选框列。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>TableTitle</Bold>：表格窗格标题关键词（包含匹配），默认“全局变量表”。<LineBreak/><Bold>ClickButton</Bold>：点击方式，Left 左键单击（勾选常用）/ Right 右键 / Double 双击 / <Bold>None 只移动鼠标到焦点、不点击</Bold>（适合先定位再自行按键）。<LineBreak/><Bold>DelayBeforeClickMs</Bold>：鼠标移到焦点后、点击前停留的毫秒数，默认 150；若遇到第一次点击落空/焦点丢失可调大到 300~500。<LineBreak/><Bold>DownUpDelayMs</Bold>：点击时按下与弹起之间保持的毫秒数，默认 0；自绘勾选框单击不生效时可设为 50~200。<LineBreak/><Bold>ViewClass</Bold>：高级项，数据视图的窗口类名关键词（包含匹配），默认 AfxWnd（STEP 7 数据视图是 AfxWnd140）；一般留默认即可，仅当自动识别选错视图时才改。<LineBreak/><Bold>ContinueOnError</Bold>：找不到窗口或未识别到选中框时是否只记日志不中断，默认 True。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>用法</Bold>：① 在 STEP 7 里打开全局变量表、用键盘把焦点移到要操作的那一行单元格；② 脚本里添加本命令，TableTitle 保持“全局变量表”，ClickButton 选 Left（勾选）；③ 运行即可自动点击该单元格。<LineBreak/>表窗口可停靠在右侧、下方或浮动——靠标题定位，与位置无关。</Paragraph>
+                <Paragraph Foreground="#FF666666" Margin="0,4,0,4" FontSize="12">注意：运行时表格必须完整可见、不被其它窗口遮挡（截图识别的前提）；选中框须为深色实线（该软件默认样式即可）。内置“示例_表格焦点点击.json”可直接打开对照。</Paragraph>
 
                 <Paragraph Style="{StaticResource H3}">移到焦点（移动到焦点元素中心）</Paragraph>
                 <Paragraph Margin="0,0,0,4"><Bold>用途</Bold>：在命令类型下拉框选“移到焦点”。运行时通过 Windows UI Automation 找到当前键盘焦点所在元素（例如表格中被选中的单元格、输入框），把鼠标移动到该元素的中心，随后可紧跟“鼠标 → 左键单击”完成定位操作。无需事先知道目标控件的屏幕绝对坐标。</Paragraph>
@@ -230,6 +238,7 @@
 
                 <Paragraph Style="{StaticResource H3}">鼠标测距工具（菜单“工具 → 鼠标测距”）</Paragraph>
                 <Paragraph Margin="0,0,0,4">窗口实时显示当前光标坐标。按全局热键 <Bold>Ctrl+Alt+Shift+M</Bold> 取点：第一次记录起点，第二次记录终点，第三次重新开始。窗口显示 ΔX、ΔY 与直线距离；点“复制偏移量”可复制结果，点“插入相对移动命令”可直接把测得的偏移插入当前脚本。窗口高度会随屏幕缩放自适应，内容不会被截断。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>表格网格测量</Bold>（针对 STEP 7 等自绘表格）：在窗口下方区域，标题关键词保持“全局变量表”，点“测量网格”即可自动截图识别表格横线/竖线的周期，精确算出<Bold>相邻行行距（行高）</Bold>与<Bold>相邻列列宽</Bold>（STEP 7 全局变量表行距约 22px）。测量不依赖选中框，表格完整可见即可。再配合取点热键记录的起点，填“下移行数 / 右移列数”，点“插入推算的相对移动”即可生成 ΔX=列数×列宽、ΔY=行数×行距 的移动命令。</Paragraph>
 
                 <Paragraph Style="{StaticResource H3}">颜色拾取工具（菜单“工具 → 颜色拾取”）</Paragraph>
                 <Paragraph Margin="0,0,0,4">默认勾选“实时跟随鼠标”：预览窗随光标移动实时显示 9×9 像素放大图和 HEX / RGB / 十进制 RRGGBB / BGR(COLORREF) 四种数值；鼠标移到取色窗口上方时会锁定当前颜色，方便复制。按全局热键 <Bold>Ctrl+Alt+Shift+C</Bold> 或点“重新取色”会隐藏窗口 0.7 秒后重新取样；点“复制 HEX”或“复制 RGB”复制颜色值，点“插入取色命令”可直接在当前脚本插入“取色”命令，把颜色存入变量供判断使用。</Paragraph>

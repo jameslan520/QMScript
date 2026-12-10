@@ -12,6 +12,10 @@ public interface IInputInjector
     void Hotkey(string[] keys);
     void TypeText(string text, TextMethod method);
     void Mouse(MouseCommand command);
+    /// <summary>按下鼠标按键（不弹起），用于单独 Down 动作或自定义按住时长的点击。</summary>
+    void MouseButtonDown(string button);
+    /// <summary>弹起鼠标按键，用于单独 Up 动作或自定义按住时长的点击。</summary>
+    void MouseButtonUp(string button);
 }
 
 public interface IEnvironmentProbe
@@ -43,6 +47,13 @@ public interface IWindowManager
 public interface IFocusLocator
 {
     bool TryGetFocusPoint(FocusMoveMode mode, int timeoutMs, out int x, out int y);
+}
+
+/// <summary>定位自绘表格当前选中单元格的屏幕中心（由 Windows GDI + 窗口枚举实现）。</summary>
+public interface IGridCellLocator
+{
+    /// <summary>按标题关键词定位表格窗格，截图识别选中框，返回其屏幕中心。message 返回诊断信息。viewClass 为数据视图类名关键词（默认 AfxWnd）。</summary>
+    bool TryLocate(string titleKeyword, out int x, out int y, out string message, string viewClass = "AfxWnd");
 }
 
 /// <summary>读取屏幕像素颜色（由 Windows GDI 实现）。</summary>
@@ -85,6 +96,7 @@ public sealed class ScriptEngine
     private readonly IFocusLocator? _focusLocator;
     private readonly IWindowManager? _windowManager;
     private readonly IColorProbe? _colorProbe;
+    private readonly IGridCellLocator? _gridCellLocator;
     private readonly ITextSnippetProvider? _textSnippetProvider;
     private readonly Dictionary<string, string> _variables = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<ScriptLanguage, IScriptBlockRunner> _runners;
@@ -96,7 +108,8 @@ public sealed class ScriptEngine
     public ScriptEngine(IInputInjector injector, IEnvironmentProbe probe, IRunLogger logger,
         IRunProgress? progress = null, IEnumerable<IScriptBlockRunner>? runners = null,
         IFocusLocator? focusLocator = null, IWindowManager? windowManager = null,
-        IColorProbe? colorProbe = null, ITextSnippetProvider? textSnippetProvider = null)
+        IColorProbe? colorProbe = null, ITextSnippetProvider? textSnippetProvider = null,
+        IGridCellLocator? gridCellLocator = null)
     {
         _injector = injector;
         _probe = probe;
@@ -105,6 +118,7 @@ public sealed class ScriptEngine
         _focusLocator = focusLocator;
         _windowManager = windowManager;
         _colorProbe = colorProbe;
+        _gridCellLocator = gridCellLocator;
         _textSnippetProvider = textSnippetProvider;
         _runners = (runners ?? new IScriptBlockRunner[]
         {
@@ -209,7 +223,7 @@ public sealed class ScriptEngine
                 ExecuteTextSnippet(snippet);
                 break;
             case MouseCommand mouse:
-                _injector.Mouse(mouse);
+                await ExecuteMouseAsync(mouse, ct).ConfigureAwait(false);
                 break;
             case FocusMoveCommand focus:
             {
@@ -223,6 +237,59 @@ public sealed class ScriptEngine
                 int ty = fy + focus.OffsetY;
                 _injector.Mouse(new MouseCommand { Action = MouseAction.Move, X = tx, Y = ty });
                 _logger.Log($"焦点定位 → ({tx},{ty})");
+                break;
+            }
+            case GridCellClickCommand gridClick:
+            {
+                string title = StringEvaluator.Concat(gridClick.TableTitle, GetVar, false);
+                string viewClass = StringEvaluator.Concat(gridClick.ViewClass, GetVar, false);
+                if (string.IsNullOrWhiteSpace(viewClass)) viewClass = "AfxWnd";
+                int gx = 0, gy = 0;
+                string gmsg = "未初始化表格焦点定位器";
+                if (_gridCellLocator == null ||
+                    !_gridCellLocator.TryLocate(title, out gx, out gy, out gmsg, viewClass))
+                {
+                    _logger.Log($"表格焦点定位失败：{gmsg}（标题“{title}”）。");
+                    if (!gridClick.ContinueOnError) throw new InvalidOperationException(gmsg);
+                    break;
+                }
+                // 先把鼠标移到选中框，稍作停顿让目标窗口（如 MFC 自绘表格）处理 WM_MOUSEMOVE，
+                // 否则首次从远处瞬移后立刻点击会落在旧位置，导致表格选中框丢失、焦点跑掉。
+                _injector.Mouse(new MouseCommand { Action = MouseAction.Move, X = gx, Y = gy });
+                int delay = Math.Max(0, gridClick.DelayBeforeClickMs);
+                if (gridClick.ClickButton != GridClickButton.None && delay > 0)
+                    await Task.Delay(delay, ct).ConfigureAwait(false);
+                if (gridClick.ClickButton == GridClickButton.None)
+                {
+                    _logger.Log($"表格焦点定位 → ({gx},{gy}) 仅移动未点击（标题“{title}”：{gmsg}）");
+                }
+                else
+                {
+                    var click = gridClick.ClickButton switch
+                    {
+                        GridClickButton.Right => MouseAction.RightClick,
+                        GridClickButton.Double => MouseAction.DoubleClick,
+                        _ => MouseAction.LeftClick
+                    };
+                    // X/Y 保持 0：Click 内部便不再二次瞬移，直接在刚移动到的当前位置点击。
+                    int hold = Math.Max(0, gridClick.DownUpDelayMs);
+                    if (hold > 0)
+                    {
+                        string gridButton = gridClick.ClickButton == GridClickButton.Right ? "Right" : "Left";
+                        int times = gridClick.ClickButton == GridClickButton.Double ? 2 : 1;
+                        for (int n = 0; n < times; n++)
+                        {
+                            _injector.MouseButtonDown(gridButton);
+                            await DelayAsync(hold, ct).ConfigureAwait(false);
+                            _injector.MouseButtonUp(gridButton);
+                        }
+                    }
+                    else
+                    {
+                        _injector.Mouse(new MouseCommand { Action = click, X = 0, Y = 0 });
+                    }
+                    _logger.Log($"表格焦点定位 → ({gx},{gy}) 已{click}{(hold > 0 ? $"（按住 {hold}ms）" : "")}（标题“{title}”：{gmsg}）");
+                }
                 break;
             }
             case DelayCommand delay:
@@ -338,6 +405,73 @@ public sealed class ScriptEngine
                 return FlowSignal.Stop();
         }
         return FlowSignal.Next();
+    }
+
+    /// <summary>
+    /// 执行鼠标命令。单独的按下/弹起动作，以及“点击时按下与弹起之间的延时”在此编排。
+    /// 延时使用可取消的异步等待，避免阻塞 UI 线程导致“停止”按钮无响应。
+    /// </summary>
+    private async Task ExecuteMouseAsync(MouseCommand command, CancellationToken ct)
+    {
+        // 鼠标命令日志带上前台窗口：点击失效时能立刻区分“焦点跑掉”还是“落点不对”。
+        void TraceMouse(string detail)
+        {
+            string fg = "";
+            try { fg = _probe.GetForegroundTitle(); } catch { }
+            _logger.Log($"鼠标 {detail}｜前台：{(string.IsNullOrWhiteSpace(fg) ? "未知" : fg)}");
+        }
+
+        static string? ButtonOf(MouseAction action) => action switch
+        {
+            MouseAction.LeftDown or MouseAction.LeftUp => "Left",
+            MouseAction.RightDown or MouseAction.RightUp => "Right",
+            MouseAction.MiddleDown or MouseAction.MiddleUp => "Middle",
+            _ => null
+        };
+
+        bool hasPosition = command.X != 0 || command.Y != 0;
+        string? button = ButtonOf(command.Action);
+        if (button != null)
+        {
+            // 填了 X/Y 就先移动到该位置再按下/弹起；X/Y 均为 0 则直接在当前光标位置操作。
+            if (hasPosition)
+                _injector.Mouse(new MouseCommand { Action = MouseAction.Move, X = command.X, Y = command.Y });
+            bool down = command.Action is MouseAction.LeftDown or MouseAction.RightDown or MouseAction.MiddleDown;
+            if (down) _injector.MouseButtonDown(button);
+            else _injector.MouseButtonUp(button);
+            TraceMouse($"{button} {(down ? "按下" : "弹起")}{(hasPosition ? $" @({command.X},{command.Y})" : "（当前位置）")}");
+            return;
+        }
+
+        // 带按下/弹起延时的点击：Down → 延时 → Up（双击重复两次）。
+        int delay = Math.Max(0, command.DownUpDelayMs);
+        bool isClick = command.Action is MouseAction.LeftClick or MouseAction.RightClick
+            or MouseAction.MiddleClick or MouseAction.DoubleClick;
+        if (isClick && delay > 0)
+        {
+            string clickButton = command.Action switch
+            {
+                MouseAction.RightClick => "Right",
+                MouseAction.MiddleClick => "Middle",
+                _ => "Left"
+            };
+            int times = command.Action == MouseAction.DoubleClick ? 2 : 1;
+            if (hasPosition)
+                _injector.Mouse(new MouseCommand { Action = MouseAction.Move, X = command.X, Y = command.Y });
+            for (int n = 0; n < times; n++)
+            {
+                _injector.MouseButtonDown(clickButton);
+                await DelayAsync(delay, ct).ConfigureAwait(false);
+                _injector.MouseButtonUp(clickButton);
+            }
+            TraceMouse($"{command.Action} {(hasPosition ? $"@({command.X},{command.Y})" : "（当前位置）")} 按下/弹起间隔 {delay}ms");
+            return;
+        }
+
+        // 其余动作（含延时为 0 的点击，保持原有行为）交给注入器执行。
+        _injector.Mouse(command);
+        if (command.Action is MouseAction.LeftClick or MouseAction.RightClick or MouseAction.MiddleClick or MouseAction.DoubleClick)
+            TraceMouse($"{command.Action} {(hasPosition ? $"@({command.X},{command.Y})" : "（当前位置）")}（立即弹起）");
     }
 
     private void ExecuteCase(CaseCommand command)
