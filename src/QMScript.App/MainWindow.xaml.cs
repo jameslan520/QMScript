@@ -125,6 +125,19 @@ public partial class MainWindow : Window, IRunProgress
         _helpWindow.Activate();
     }
 
+    private LanguageTutorialWindow? _tutorialWindow;
+
+    private void LanguageTutorialMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (_tutorialWindow == null || !_tutorialWindow.IsLoaded)
+        {
+            _tutorialWindow = new LanguageTutorialWindow { Owner = this };
+            _tutorialWindow.Closed += (_, _) => _tutorialWindow = null;
+        }
+        _tutorialWindow.Show();
+        _tutorialWindow.Activate();
+    }
+
     private void AboutMenuItem_Click(object sender, RoutedEventArgs e)
     {
         MessageBox.Show(

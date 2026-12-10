@@ -1,0 +1,312 @@
+<Window x:Class="QMScript.App.LanguageTutorialWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="键鼠精灵 · 编程语言基础教程" Height="720" Width="940" MinHeight="460" MinWidth="680"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <Window.Resources>
+        <Style TargetType="Paragraph" x:Key="H2">
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="#FF2E75B6"/>
+            <Setter Property="Margin" Value="0,12,0,6"/>
+            <Setter Property="KeepWithNext" Value="True"/>
+        </Style>
+        <Style TargetType="Paragraph" x:Key="H3">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="#FF2E75B6"/>
+            <Setter Property="Margin" Value="0,9,0,4"/>
+            <Setter Property="KeepWithNext" Value="True"/>
+        </Style>
+        <Style TargetType="Paragraph" x:Key="Code">
+            <Setter Property="FontFamily" Value="Consolas"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Background" Value="#FFF7F7F7"/>
+            <Setter Property="Margin" Value="0,2,0,6"/>
+            <Setter Property="Padding" Value="8,4"/>
+        </Style>
+    </Window.Resources>
+    <DockPanel>
+        <Border DockPanel.Dock="Bottom" BorderBrush="#FFCCCCCC" BorderThickness="0,1,0,0" Padding="8,8">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Left" VerticalAlignment="Center" FontSize="12"
+                           Foreground="#FF666666"
+                           Text="教程中的代码可直接复制到“放大编辑”窗口，或选用内置模板片段。"/>
+                <Button Content="关闭" HorizontalAlignment="Right" MinWidth="80" Click="CloseButton_Click"/>
+            </DockPanel>
+        </Border>
+        <TabControl>
+            <TabItem Header="入门导览">
+                <FlowDocumentScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <FlowDocument FontFamily="Microsoft YaHei, Segoe UI" FontSize="13" LineHeight="1.55" PagePadding="20,14,20,20">
+                        <Paragraph Style="{StaticResource H2}">代码块是什么？</Paragraph>
+                        <Paragraph>代码块就是“一小段程序”：把输入变量拿来做运算或加工，最后 <Bold>return 一个结果</Bold>，结果会存进 OutputVar，供后面的命令通过 {{结果变量}} 使用。两种语言思路完全一样，只是写法不同。</Paragraph>
+                        <Paragraph Style="{StaticResource H3}">怎么用</Paragraph>
+                        <Paragraph>
+                            <Run>① 在脚本里选中“脚本块 (JS/C#)”命令；</Run><LineBreak/>
+                            <Run>② 右侧属性 Language 选 JavaScript 或 C#；</Run><LineBreak/>
+                            <Run>③ InputVars 填要传入的变量名（逗号分隔）；</Run><LineBreak/>
+                            <Run>④ 点代码框上方的“放大编辑”写代码，可用“插入常用模板”快速插入片段；</Run><LineBreak/>
+                            <Run>⑤ OutputVar 填结果变量名；</Run><LineBreak/>
+                            <Run>⑥ 用“文本”命令写 {{结果变量}} 即可使用结果。</Run>
+                        </Paragraph>
+                        <Paragraph Style="{StaticResource H3}">新手先选哪种？</Paragraph>
+                        <Paragraph>建议先用 <Bold>JavaScript</Bold>：语法简单、有沙箱保护（不会误删文件）。需要读写本地文件或用 .NET 能力时再用 <Bold>C#</Bold>。两种语言的变量在代码里都是字符串，数字运算前必须先转换，这是最容易出错的一点。</Paragraph>
+                        <Paragraph Style="{StaticResource H3}">五个步骤速览</Paragraph>
+                        <Paragraph>
+                            <Run>1. 变量：InputVars 的名字直接当变量用（不写 {{}}）；JS 用 var，C# 写类型。</Run><LineBreak/>
+                            <Run>2. 数字转换：JS 用 parseInt/parseFloat，C# 用 int.Parse/double.Parse。</Run><LineBreak/>
+                            <Run>3. 字符串：拼接用 +，去空格 trim()/Trim()，补零 padStart()/PadLeft()。</Run><LineBreak/>
+                            <Run>4. 判断循环：if / 三目 ? : / for。</Run><LineBreak/>
+                            <Run>5. 返回：单个值直接 return；多个值攒成列表转 JSON 返回，再用“提取元素”按 [索引] 取。</Run>
+                        </Paragraph>
+                        <Paragraph Style="{StaticResource H3}">三种最常见错误</Paragraph>
+                        <Paragraph>
+                            <Run>① 忘了数字转换 → 变成字符串拼接（"12"+"8"="128"）；</Run><LineBreak/>
+                            <Run>② 在代码块里写 {{变量名}} 不会生效，要用 InputVars 注入的同名变量；</Run><LineBreak/>
+                            <Run>③ C# 必须写 return，且整段是“方法体”，不要写 class / namespace / using。</Run><LineBreak/>
+                            <Run>错误提示会显示在状态栏，不中断脚本，照着改即可。</Run>
+                        </Paragraph>
+                    </FlowDocument>
+                </FlowDocumentScrollViewer>
+            </TabItem>
+
+            <TabItem Header="JavaScript 基础">
+                <FlowDocumentScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <FlowDocument FontFamily="Microsoft YaHei, Segoe UI" FontSize="13" LineHeight="1.55" PagePadding="20,14,20,20">
+                        <Paragraph Style="{StaticResource H2}">JavaScript（Jint 沙箱）基础</Paragraph>
+                        <Paragraph>代码被包在函数体内执行：用 <Bold>return</Bold> 返回结果。InputVars 里的变量按同名<Bold>字符串</Bold>注入。可用标准内置对象（Math、JSON、RegExp、Array 等），不开放文件与系统 API。</Paragraph>
+
+                        <Paragraph Style="{StaticResource H3}">1. 变量与注释</Paragraph>
+                        <Paragraph Style="{StaticResource Code}">
+<Run xml:space="preserve">// 这是单行注释，不会被执行</Run>
+<LineBreak/>
+<Run xml:space="preserve">var a = 10;          // var 定义变量</Run>
+<LineBreak/>
+<Run xml:space="preserve">var name = "张三";   // 字符串用引号</Run>
+<LineBreak/>
+<Run xml:space="preserve">var flag = true;     // 布尔值</Run>
+</Paragraph>
+
+                        <Paragraph Style="{StaticResource H3}">2. 数字运算（先转换）</Paragraph>
+                        <Paragraph>传进来的变量都是文本，直接相加会拼接。用 parseInt（整数）/ parseFloat（小数）转换：</Paragraph>
+                        <Paragraph Style="{StaticResource Code}">
+<Run xml:space="preserve">// InputVars 填 a,b；若 a="12"、b="8"</Run>
+<LineBreak/>
+<Run xml:space="preserve">return parseInt(a) + parseInt(b);        // 20</Run>
+<LineBreak/>
+<Run xml:space="preserve">return parseFloat(a) * 2;                // 24</Run>
+<LineBreak/>
+<Run xml:space="preserve">return Math.round(Math.sqrt(16) * 100) / 100;  // 数学函数</Run>
+</Paragraph>
+
+                        <Paragraph Style="{StaticResource H3}">3. 字符串处理</Paragraph>
+                        <Paragraph Style="{StaticResource Code}">
+<Run xml:space="preserve">return name.trim() + "-" + a.padStart(4, "0");</Run>
+<LineBreak/>
+<Run xml:space="preserve">// trim 去首尾空格；padStart(4,"0") 左侧补零到 4 位</Run>
+<LineBreak/>
+<Run xml:space="preserve">// s.length 取长度；s.replace("a","b") 替换；s.split(",") 拆分</Run>
+</Paragraph>
+
+                        <Paragraph Style="{StaticResource H3}">4. 判断与循环</Paragraph>
+                        <Paragraph Style="{StaticResource Code}">
+<Run xml:space="preserve">// 判断：if / 三目表达式</Run>
+<LineBreak/>
+<Run xml:space="preserve">if (parseInt(score) &gt;= 60) { return "及格"; } else { return "不及格"; }</Run>
+<LineBreak/>
+<Run xml:space="preserve">return parseInt(score) &gt;= 60 ? "及格" : "不及格";  // 简写</Run>
+<LineBreak/>
+<Run xml:space="preserve"></Run>
+<LineBreak/>
+<Run xml:space="preserve">// for 循环求和</Run>
+<LineBreak/>
+<Run xml:space="preserve">var s = 0;</Run>
+<LineBreak/>
+<Run xml:space="preserve">for (var i = 1; i &lt;= 10; i++) { s += i; }</Run>
+<LineBreak/>
+<Run xml:space="preserve">return s;   // 55</Run>
+</Paragraph>
+
+                        <Paragraph Style="{StaticResource H3}">5. 列表（数组）与 JSON</Paragraph>
+                        <Paragraph Style="{StaticResource Code}">
+<Run xml:space="preserve">var arr = ["张三", "李四"];</Run>
+<LineBreak/>
+<Run xml:space="preserve">return arr[0] + "|" + arr.length;    // 张三|2</Run>
+<LineBreak/>
+<Run xml:space="preserve">arr.push("王五");                     // 追加一项</Run>
+<LineBreak/>
+<Run xml:space="preserve">return JSON.stringify(arr);          // 转成 JSON 文本返回</Run>
+<LineBreak/>
+<Run xml:space="preserve"></Run>
+<LineBreak/>
+<Run xml:space="preserve">// 收到 JSON 文本后解析</Run>
+<LineBreak/>
+<Run xml:space="preserve">var a = JSON.parse(list);</Run>
+<LineBreak/>
+<Run xml:space="preserve">return a[1];</Run>
+</Paragraph>
+                        <Paragraph>返回多个值时：先攒成数组，用 JSON.stringify 转成文本返回；后续用“提取元素”命令按 [索引] 取回单个值。注意比较符 &gt; &lt; 写在代码块里是正常字符（本教程页面为 XAML 才转义显示）。</Paragraph>
+                    </FlowDocument>
+                </FlowDocumentScrollViewer>
+            </TabItem>
+
+            <TabItem Header="C# 基础">
+                <FlowDocumentScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <FlowDocument FontFamily="Microsoft YaHei, Segoe UI" FontSize="13" LineHeight="1.55" PagePadding="20,14,20,20">
+                        <Paragraph Style="{StaticResource H2}">C#（独立进程）基础</Paragraph>
+                        <Paragraph>代码被包进静态方法的<Bold>方法体</Bold>执行，已自动 using System、System.Linq、System.Text、System.Collections.Generic。<Bold>不要写</Bold> using、namespace、class 声明。InputVars 的变量是 string 局部变量。C# 能力完整，可访问 .NET 库与文件，请只运行自己编写、可信任的代码。</Paragraph>
+
+                        <Paragraph Style="{StaticResource H3}">1. 变量与注释</Paragraph>
+                        <Paragraph Style="{StaticResource Code}">
+<Run xml:space="preserve">// 这是单行注释</Run>
+<LineBreak/>
+<Run xml:space="preserve">int n = 10;              // 整数要写类型</Run>
+<LineBreak/>
+<Run xml:space="preserve">double d = 3.14;         // 小数</Run>
+<LineBreak/>
+<Run xml:space="preserve">string name = "张三";    // 字符串</Run>
+<LineBreak/>
+<Run xml:space="preserve">bool flag = true;</Run>
+</Paragraph>
+
+                        <Paragraph Style="{StaticResource H3}">2. 数字运算（先转换）</Paragraph>
+                        <Paragraph>InputVars 传入的是 string，必须 Parse 后再运算：</Paragraph>
+                        <Paragraph Style="{StaticResource Code}">
+<Run xml:space="preserve">// InputVars 填 a,b；若 a="12"、b="8"</Run>
+<LineBreak/>
+<Run xml:space="preserve">return int.Parse(a) + int.Parse(b);       // 20</Run>
+<LineBreak/>
+<Run xml:space="preserve">return double.Parse(a) * 2;               // 24</Run>
+<LineBreak/>
+<Run xml:space="preserve">return Math.Round(double.Parse(a) * 1.5, 2);  // 四舍五入保留2位</Run>
+</Paragraph>
+
+                        <Paragraph Style="{StaticResource H3}">3. 字符串处理</Paragraph>
+                        <Paragraph Style="{StaticResource Code}">
+<Run xml:space="preserve">return name.Trim() + "-" + a.PadLeft(4, '0');</Run>
+<LineBreak/>
+<Run xml:space="preserve">// Trim 去首尾空格；PadLeft(4,'0') 左侧补零到 4 位</Run>
+<LineBreak/>
+<Run xml:space="preserve">// s.Length 取长度；s.Replace("a","b") 替换；s.Split(',') 拆分</Run>
+<LineBreak/>
+<Run xml:space="preserve">return $"结果是{a}";     // 插值字符串，变量直接嵌进文本</Run>
+</Paragraph>
+
+                        <Paragraph Style="{StaticResource H3}">4. 判断与循环</Paragraph>
+                        <Paragraph Style="{StaticResource Code}">
+<Run xml:space="preserve">// 判断</Run>
+<LineBreak/>
+<Run xml:space="preserve">if (int.Parse(score) &gt;= 60) { return "及格"; } else { return "不及格"; }</Run>
+<LineBreak/>
+<Run xml:space="preserve">return int.Parse(score) &gt;= 60 ? "及格" : "不及格";</Run>
+<LineBreak/>
+<Run xml:space="preserve"></Run>
+<LineBreak/>
+<Run xml:space="preserve">// for 循环求和</Run>
+<LineBreak/>
+<Run xml:space="preserve">int s = 0;</Run>
+<LineBreak/>
+<Run xml:space="preserve">for (int i = 1; i &lt;= 10; i++) { s += i; }</Run>
+<LineBreak/>
+<Run xml:space="preserve">return s;   // 55</Run>
+</Paragraph>
+
+                        <Paragraph Style="{StaticResource H3}">5. 列表（List）与 JSON</Paragraph>
+                        <Paragraph Style="{StaticResource Code}">
+<Run xml:space="preserve">var addrs = new List&lt;string&gt;();</Run>
+<LineBreak/>
+<Run xml:space="preserve">addrs.Add("张三");</Run>
+<LineBreak/>
+<Run xml:space="preserve">addrs.Add("李四");</Run>
+<LineBreak/>
+<Run xml:space="preserve">return string.Join("/", addrs);   // 张三/李四</Run>
+<LineBreak/>
+<Run xml:space="preserve"></Run>
+<LineBreak/>
+<Run xml:space="preserve">// 生成 JSON 文本（保留中文）</Run>
+<LineBreak/>
+<Run xml:space="preserve">var opts = new System.Text.Json.JsonSerializerOptions {</Run>
+<LineBreak/>
+<Run xml:space="preserve">    Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };</Run>
+<LineBreak/>
+<Run xml:space="preserve">return System.Text.Json.JsonSerializer.Serialize(addrs, opts);</Run>
+</Paragraph>
+                        <Paragraph Style="{StaticResource H3}">6. 读写文件（C# 独有）</Paragraph>
+                        <Paragraph Style="{StaticResource Code}">
+<Run xml:space="preserve">// 读文件：InputVars 填 path</Run>
+<LineBreak/>
+<Run xml:space="preserve">var lines = System.IO.File.ReadAllLines(path, System.Text.Encoding.UTF8);</Run>
+<LineBreak/>
+<Run xml:space="preserve">return lines[0];</Run>
+<LineBreak/>
+<Run xml:space="preserve">// 写文件：InputVars 填 path,text</Run>
+<LineBreak/>
+<Run xml:space="preserve">System.IO.File.WriteAllText(path, text, System.Text.Encoding.UTF8);</Run>
+<LineBreak/>
+<Run xml:space="preserve">return "已写入";</Run>
+</Paragraph>
+                        <Paragraph>JavaScript 沙箱不能访问文件系统，读写文件请用 C#，或改用内置“读取文本 / 写入文本 / 读取CSV / 写入CSV”命令。</Paragraph>
+                    </FlowDocument>
+                </FlowDocumentScrollViewer>
+            </TabItem>
+
+            <TabItem Header="S7 地址示例">
+                <FlowDocumentScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <FlowDocument FontFamily="Microsoft YaHei, Segoe UI" FontSize="13" LineHeight="1.55" PagePadding="20,14,20,20">
+                        <Paragraph Style="{StaticResource H2}">生成西门子 S7 地址 I0.0 ~ I10.7</Paragraph>
+                        <Paragraph>地址格式是“区域字母 + 字节号 + 小数点 + 位号”：I0.0 表示输入映像区第 0 字节第 0 位。字节从 0 到 10、每字节 8 个位（0~7），共 11×8 = 88 个地址，最后一个是 I10.7。</Paragraph>
+
+                        <Paragraph Style="{StaticResource H3}">JavaScript 写法</Paragraph>
+                        <Paragraph Style="{StaticResource Code}">
+<Run xml:space="preserve">var prefix = "I";      // I 输入 / Q 输出 / M 位存储 / V 变量区</Run>
+<LineBreak/>
+<Run xml:space="preserve">var maxByte = 10;      // 最大字节号</Run>
+<LineBreak/>
+<Run xml:space="preserve">var addrs = [];</Run>
+<LineBreak/>
+<Run xml:space="preserve">for (var b = 0; b &lt;= maxByte; b++) {</Run>
+<LineBreak/>
+<Run xml:space="preserve">    for (var bit = 0; bit &lt;= 7; bit++) {</Run>
+<LineBreak/>
+<Run xml:space="preserve">        addrs.push(prefix + b + "." + bit);</Run>
+<LineBreak/>
+<Run xml:space="preserve">    }</Run>
+<LineBreak/>
+<Run xml:space="preserve">}</Run>
+<LineBreak/>
+<Run xml:space="preserve">return JSON.stringify(addrs);   // 88 个地址的 JSON 列表</Run>
+</Paragraph>
+
+                        <Paragraph Style="{StaticResource H3}">C# 写法</Paragraph>
+                        <Paragraph Style="{StaticResource Code}">
+<Run xml:space="preserve">string prefix = "I";   // I 输入 / Q 输出 / M 位存储 / V 变量区</Run>
+<LineBreak/>
+<Run xml:space="preserve">int maxByte = 10;      // 最大字节号</Run>
+<LineBreak/>
+<Run xml:space="preserve">var addrs = new List&lt;string&gt;();</Run>
+<LineBreak/>
+<Run xml:space="preserve">for (int b = 0; b &lt;= maxByte; b++) {</Run>
+<LineBreak/>
+<Run xml:space="preserve">    for (int bit = 0; bit &lt;= 7; bit++) {</Run>
+<LineBreak/>
+<Run xml:space="preserve">        addrs.Add(prefix + b + "." + bit);</Run>
+<LineBreak/>
+<Run xml:space="preserve">    }</Run>
+<LineBreak/>
+<Run xml:space="preserve">}</Run>
+<LineBreak/>
+<Run xml:space="preserve">var opts = new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };</Run>
+<LineBreak/>
+<Run xml:space="preserve">return System.Text.Json.JsonSerializer.Serialize(addrs, opts);</Run>
+</Paragraph>
+
+                        <Paragraph Style="{StaticResource H3}">怎么用结果</Paragraph>
+                        <Paragraph>结果是一个含 88 个地址的 JSON 列表（存进 OutputVar，如 s7）。用“提取元素”命令、Path 填 [0] 取 I0.0、填 [87] 取 I10.7；在循环里填 [{{i}}] 可逐个取出。要生成其它范围，改代码开头的 prefix（如 Q、M、V）和 maxByte 即可，比如 Q0.0~Q5.7 就把 prefix 改 "Q"、maxByte 改 5。</Paragraph>
+                        <Paragraph>内置模板的<Bold>“生成S7地址 I0.0~I10.7”</Bold>片段（JS / C# 各一个）可直接插入代码；示例脚本<Bold>“示例_生成西门子S7地址.json”</Bold>演示两种语言从生成到取出首尾地址的完整流程，可在“示例”分组直接打开参考。</Paragraph>
+                    </FlowDocument>
+                </FlowDocumentScrollViewer>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>

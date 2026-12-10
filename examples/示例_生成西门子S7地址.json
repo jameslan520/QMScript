@@ -1,0 +1,110 @@
+{
+  "name": "示例_生成西门子S7地址",
+  "isSelected": false,
+  "group": "示例",
+  "repeatCount": 1,
+  "commands": [
+    {
+      "type": "scriptblock",
+      "language": "JavaScript",
+      "code": "// 生成西门子 S7 地址 I0.0 ~ I10.7（字节 0~10，每字节 8 位）\n// 改 prefix 可换区域（I 输入 / Q 输出 / M 位存储 / V 变量区），改 maxByte 改最大字节号\nvar prefix = \"I\";\nvar maxByte = 10;\nvar addrs = [];\nfor (var b = 0; b <= maxByte; b++) {\n    for (var bit = 0; bit <= 7; bit++) {\n        addrs.push(prefix + b + \".\" + bit);\n    }\n}\nreturn JSON.stringify(addrs);  // 返回 88 个地址的 JSON 列表",
+      "inputVars": "",
+      "outputVar": "s7js",
+      "timeoutMs": 2000,
+      "id": "e116f64f31a84929bec8316bdf4eb9bb",
+      "enabled": true,
+      "label": "JS 代码块：生成 I0.0~I10.7 共 88 个地址 → s7js",
+      "comment": "结果 s7js 是含 88 个地址的 JSON 列表字符串"
+    },
+    {
+      "type": "getitem",
+      "sourceVar": "s7js",
+      "path": "[0]",
+      "outputVar": "jsFirst",
+      "defaultValue": "",
+      "normalizeNumber": false,
+      "id": "d87cf8e7fea74f6e8c97a8eec1c31c07",
+      "enabled": true,
+      "label": "取 JS 列表第 1 个地址（I0.0）",
+      "comment": ""
+    },
+    {
+      "type": "getitem",
+      "sourceVar": "s7js",
+      "path": "[87]",
+      "outputVar": "jsLast",
+      "defaultValue": "",
+      "normalizeNumber": false,
+      "id": "fac22ec8b554454794829a4205017a00",
+      "enabled": true,
+      "label": "取 JS 列表最后 1 个地址（I10.7）",
+      "comment": ""
+    },
+    {
+      "type": "text",
+      "value": "JS 生成：首={{jsFirst}} 末={{jsLast}}",
+      "method": "Unicode",
+      "trimVariables": true,
+      "id": "887fac170d134f628f8b3a950f561f2a",
+      "enabled": true,
+      "label": "输出 JS 结果",
+      "comment": ""
+    },
+    {
+      "type": "scriptblock",
+      "language": "CSharp",
+      "code": "// 生成西门子 S7 地址 I0.0 ~ I10.7（字节 0~10，每字节 8 位）\n// 改 prefix 可换区域（I 输入 / Q 输出 / M 位存储 / V 变量区），改 maxByte 改最大字节号\nstring prefix = \"I\";\nint maxByte = 10;\nvar addrs = new List<string>();\nfor (int b = 0; b <= maxByte; b++) {\n    for (int bit = 0; bit <= 7; bit++) {\n        addrs.Add(prefix + b + \".\" + bit);\n    }\n}\nvar opts = new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };\nreturn System.Text.Json.JsonSerializer.Serialize(addrs, opts);  // 返回 88 个地址",
+      "inputVars": "",
+      "outputVar": "s7cs",
+      "timeoutMs": 5000,
+      "id": "8badca34f3174ffc9a9254680e0f838c",
+      "enabled": true,
+      "label": "C# 代码块：生成 I0.0~I10.7 共 88 个地址 → s7cs",
+      "comment": "结果 s7cs 是含 88 个地址的 JSON 列表字符串"
+    },
+    {
+      "type": "getitem",
+      "sourceVar": "s7cs",
+      "path": "[0]",
+      "outputVar": "csFirst",
+      "defaultValue": "",
+      "normalizeNumber": false,
+      "id": "19c8b597bb6a49e189e0824b67e92eb2",
+      "enabled": true,
+      "label": "取 C# 列表第 1 个地址（I0.0）",
+      "comment": ""
+    },
+    {
+      "type": "getitem",
+      "sourceVar": "s7cs",
+      "path": "[87]",
+      "outputVar": "csLast",
+      "defaultValue": "",
+      "normalizeNumber": false,
+      "id": "023329ba341d424ab95cb177686147ab",
+      "enabled": true,
+      "label": "取 C# 列表最后 1 个地址（I10.7）",
+      "comment": ""
+    },
+    {
+      "type": "text",
+      "value": "C# 生成：首={{csFirst}} 末={{csLast}}",
+      "method": "Unicode",
+      "trimVariables": true,
+      "id": "8ac66df139054cffbfde4de024ae5713",
+      "enabled": true,
+      "label": "输出 C# 结果",
+      "comment": ""
+    },
+    {
+      "type": "text",
+      "value": "提示：改代码里的 prefix 和 maxByte 可生成 Q/M/V 区或其它字节范围，用“提取元素”的 [索引] 取任意地址",
+      "method": "Unicode",
+      "trimVariables": true,
+      "id": "b227dba7494e44b8aeb95b10cfcba7e4",
+      "enabled": true,
+      "label": "使用提示",
+      "comment": ""
+    }
+  ]
+}

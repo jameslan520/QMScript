@@ -24,6 +24,8 @@
             </MenuItem>
             <MenuItem Header="帮助">
                 <MenuItem Header="使用帮助" Click="HelpMenuItem_Click"/>
+                <MenuItem Header="编程语言基础教程（JS / C#）" Click="LanguageTutorialMenuItem_Click"
+                          ToolTip="独立窗口：JavaScript / C# 基础写法与 S7 地址示例"/>
                 <Separator/>
                 <MenuItem Header="恢复默认设置" Click="RestoreDefaultsMenuItem_Click"
                           ToolTip="恢复默认全局热键、内置示例脚本与使用说明文本"/>

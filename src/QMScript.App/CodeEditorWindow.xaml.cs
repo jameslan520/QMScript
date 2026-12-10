@@ -86,6 +86,20 @@ public partial class CodeEditorWindow : Window
             // 返回当前 UTC 时间的 ISO 字符串，无需 InputVars。
             return new Date().toISOString();
             """),
+        new("生成S7地址 I0.0~I10.7", """
+            // 生成西门子 S7 寄存器地址 I0.0 ~ I10.7（字节 0~10，每字节 8 位，共 88 个）。
+            // 改 prefix 可换区域：I 输入 / Q 输出 / M 位存储 / V 变量区；改 maxByte 改最大字节号。
+            // 返回 JSON 列表，后续用“提取元素”命令按 [索引] 取单个地址（如 [87] = I10.7）。
+            var prefix = "I";
+            var maxByte = 10;
+            var addrs = [];
+            for (var b = 0; b <= maxByte; b++) {
+                for (var bit = 0; bit <= 7; bit++) {
+                    addrs.push(prefix + b + "." + bit);
+                }
+            }
+            return JSON.stringify(addrs);
+            """),
         new("行注释", """
             // 在这里写说明（// 之后的内容不会被执行，可用来给代码做注释）
             """)
@@ -193,6 +207,21 @@ public partial class CodeEditorWindow : Window
             } catch {
                 return 0;
             }
+            """),
+        new("生成S7地址 I0.0~I10.7", """
+            // 生成西门子 S7 寄存器地址 I0.0 ~ I10.7（字节 0~10，每字节 8 位，共 88 个）。
+            // 改 prefix 可换区域：I 输入 / Q 输出 / M 位存储 / V 变量区；改 maxByte 改最大字节号。
+            // 返回 JSON 列表，后续用“提取元素”命令按 [索引] 取单个地址（如 [87] = I10.7）。
+            string prefix = "I";
+            int maxByte = 10;
+            var addrs = new List<string>();
+            for (int b = 0; b <= maxByte; b++) {
+                for (int bit = 0; bit <= 7; bit++) {
+                    addrs.Add(prefix + b + "." + bit);
+                }
+            }
+            var opts = new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+            return System.Text.Json.JsonSerializer.Serialize(addrs, opts);
             """),
         new("行注释", """
             // 在这里写说明（// 之后的内容不会被执行，可用来给代码做注释）
