@@ -327,4 +327,76 @@ public static class Win32
 
     [DllImport("user32.dll", SetLastError = true)]
     public static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+
+    // ---- 原生剪贴板（供无 WPF 窗口的子进程使用，替代 System.Windows.Clipboard）----
+    private const uint CF_UNICODETEXT = 13;
+    private const uint GMEM_MOVEABLE = 0x0002;
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool OpenClipboard(IntPtr hWndNewOwner);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool CloseClipboard();
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool EmptyClipboard();
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern IntPtr SetClipboardData(uint uFormat, IntPtr hMem);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern IntPtr GetClipboardData(uint uFormat);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr GlobalAlloc(uint uFlags, UIntPtr dwBytes);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr GlobalLock(IntPtr hMem);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool GlobalUnlock(IntPtr hMem);
+
+    /// <summary>读取剪贴板 Unicode 文本；失败返回空串。</summary>
+    public static string GetClipboardText()
+    {
+        for (int attempt = 0; attempt < 8; attempt++)
+        {
+            if (!OpenClipboard(IntPtr.Zero)) { System.Threading.Thread.Sleep(30); continue; }
+            try
+            {
+                IntPtr hMem = GetClipboardData(CF_UNICODETEXT);
+                if (hMem == IntPtr.Zero) return "";
+                IntPtr ptr = GlobalLock(hMem);
+                if (ptr == IntPtr.Zero) return "";
+                try { return Marshal.PtrToStringUni(ptr) ?? ""; }
+                finally { GlobalUnlock(hMem); }
+            }
+            finally { CloseClipboard(); }
+        }
+        return "";
+    }
+
+    /// <summary>写入剪贴板 Unicode 文本；失败返回 false。</summary>
+    public static bool SetClipboardText(string text)
+    {
+        text ??= "";
+        for (int attempt = 0; attempt < 8; attempt++)
+        {
+            if (!OpenClipboard(IntPtr.Zero)) { System.Threading.Thread.Sleep(30); continue; }
+            try
+            {
+                if (!EmptyClipboard()) return false;
+                int chars = text.Length + 1;
+                IntPtr hMem = GlobalAlloc(GMEM_MOVEABLE, (UIntPtr)(chars * 2));
+                if (hMem == IntPtr.Zero) return false;
+                IntPtr ptr = GlobalLock(hMem);
+                if (ptr == IntPtr.Zero) return false;
+                try { Marshal.Copy(text.ToCharArray(), 0, ptr, text.Length); Marshal.WriteInt16(ptr, text.Length * 2, 0); }
+                finally { GlobalUnlock(hMem); }
+                return SetClipboardData(CF_UNICODETEXT, hMem) != IntPtr.Zero;
+            }
+            finally { CloseClipboard(); }
+        }
+        return false;
+    }
 }

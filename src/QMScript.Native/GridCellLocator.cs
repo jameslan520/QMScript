@@ -55,7 +55,7 @@ public sealed class GridCellLocator : IGridCellLocator
             var box = RecognizeSelectedBox(pixels, w, h, stride);
             if (box == null)
             {
-                message = $"已在“{titleKeyword}”截图但未识别到深色选中框（请确认单元格已选中且表格未被遮挡）";
+                message = $"已在“{titleKeyword}”截图但未识别到深色选中框：请先用鼠标点一下表格里要操作的那一格（让它出现选中框）再运行，或确认表格未被其他窗口遮挡";
                 return false;
             }
 

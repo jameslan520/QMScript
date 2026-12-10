@@ -11,6 +11,14 @@ public sealed class AppSettings
     public string MeasureHotkey { get; set; } = "Ctrl+Alt+Shift+M";
     public string ColorHotkey { get; set; } = "Ctrl+Alt+Shift+C";
     public string ShowWindowHotkey { get; set; } = "Ctrl+Alt+Shift+W";
+
+    /// <summary>是否在独立子进程中运行脚本（脚本卡死不拖垮界面）。默认开启；关闭则回退到进程内执行。</summary>
+    public bool UseChildProcessRunner { get; set; } = true;
+    /// <summary>是否定期压缩托管堆（含 LOH），降低长时间常驻后的内存占用。默认开启。</summary>
+    public bool PeriodicGcCompact { get; set; } = true;
+    /// <summary>GC 压缩间隔（分钟）。默认 10 分钟。</summary>
+    public int GcCompactIntervalMinutes { get; set; } = 10;
+
     public List<string> ScriptGroups { get; set; } = new();
     public List<CodeTemplate> CodeTemplates { get; set; } = new();
     public List<TextSnippet> TextSnippets { get; set; } = new();

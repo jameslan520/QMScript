@@ -200,6 +200,8 @@
 
                 <Paragraph Margin="0,0,0,4"><Bold>安全机制</Bold>：JavaScript 走沙箱，不暴露文件与系统 API，并有语句数上限与超时防死循环；C# 脚本在独立进程执行，可强制终止死循环。脚本块异常写入状态栏，不中断整个脚本。</Paragraph>
                 <Paragraph Foreground="#FFC00000" Margin="0,4,0,0"><Bold>注意</Bold>：C# 脚本能力完整（可访问 .NET 库），请只运行你自己编写、可信任的代码；JavaScript 沙箱更安全，优先选用。</Paragraph>
+                <Paragraph Margin="0,8,0,4"><Bold>独立执行进程</Bold>：勾选取热键运行脚本时，整段脚本默认在一个<Bold>独立的执行进程</Bold>中运行，主界面只负责编辑、热键与托盘。好处是脚本若卡死，可直接“紧急停止”终止执行进程，不会拖垮主界面；脚本执行完执行进程自动退出。若你的环境不适合独立进程模式，可在 settings.json 中设置 <Bold>"UseChildProcessRunner": false</Bold> 回退到主进程内执行（功能一致，但卡死时只能整窗退出）。</Paragraph>
+                <Paragraph Margin="0,4,0,4"><Bold>内存管理</Bold>：程序长时间后台常驻时会<Bold>定期自动整理托管堆</Bold>（默认每 10 分钟一次，仅在空闲时执行），回收内存碎片、降低常驻占用。可在 settings.json 中调整 <Bold>"PeriodicGcCompact"</Bold>（false 关闭）与 <Bold>"GcCompactIntervalMinutes"</Bold>（间隔分钟，1~240）。注意：把主窗口收起到托盘并不会释放 .NET/WPF 图形栈占用的内存，这是正常的系统行为。</Paragraph>
 
                 <Paragraph Style="{StaticResource H2}">八、命令属性参考</Paragraph>
                 <Paragraph Margin="0,0,0,4">在可视化编辑树中选中命令后，右侧属性面板会列出该命令的属性；点选任一属性，属性面板底部会显示它的具体作用。下面按命令类型逐项说明。</Paragraph>

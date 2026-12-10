@@ -4,7 +4,7 @@
 ; 源文件目录：publish\setup_src（由构建脚本组装，含最新主程序）
 
 #define MyAppName      "键鼠精灵"
-#define MyAppVersion   "1.5.0"
+#define MyAppVersion   "1.6.0"
 #define MyAppPublisher "QMScript"
 #define MyAppExeName   "键鼠精灵.exe"
 #define MyAppIcon      "..\src\QMScript.App\Resources\AppIcon.ico"

@@ -84,7 +84,9 @@ public partial class MainWindow : Window, IRunProgress
     private ForegroundTracker? _tracker;
     private NotifyIcon? _tray;
     private DispatcherTimer? _foregroundTimer;
+    private DispatcherTimer? _gcTimer;
     private CancellationTokenSource? _runCts;
+    private ScriptRunnerClient? _runnerClient;
     private bool _busy;
     private bool _suppressSync;
     private string _statusLog = "";
@@ -259,6 +261,33 @@ public partial class MainWindow : Window, IRunProgress
         SetStatus($"已插入相对移动命令：ΔX={dx}，ΔY={dy}。");
     }
 
+    /// <summary>
+    /// 定期压缩托管堆（含大对象堆 LOH）。长时间常驻后，录制/编辑产生的大量临时对象
+    /// 会让堆产生碎片并抬高工作集；压缩可回收碎片、把空闲页退还系统。脚本运行中跳过，
+    /// 避免全阻塞式 GC 干扰脚本时序。
+    /// </summary>
+    private void SetupGcCompaction()
+    {
+        if (!_settings.PeriodicGcCompact) return;
+        int minutes = Math.Clamp(_settings.GcCompactIntervalMinutes, 1, 240);
+        _gcTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(minutes) };
+        _gcTimer.Tick += (_, _) =>
+        {
+            if (_busy) return; // 脚本运行中不做全阻塞 GC
+            try
+            {
+                System.Runtime.GCSettings.LargeObjectHeapCompactionMode =
+                    System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
+                GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+                GC.WaitForPendingFinalizers();
+                GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+                SetStatus("已执行定期内存整理（托管堆压缩）。");
+            }
+            catch { /* 整理失败不影响主流程 */ }
+        };
+        _gcTimer.Start();
+    }
+
     private void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
         IntPtr hwnd = new WindowInteropHelper(this).Handle;
@@ -271,6 +300,8 @@ public partial class MainWindow : Window, IRunProgress
         _foregroundTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         _foregroundTimer.Tick += (_, _) => _tracker.Refresh();
         _foregroundTimer.Start();
+
+        SetupGcCompaction();
 
         SetupTray();
         if (ScriptList.Items.Count > 0) ScriptList.SelectedIndex = 0;
@@ -485,20 +516,44 @@ public partial class MainWindow : Window, IRunProgress
 
         try
         {
-            var probe = new AppEnvironmentProbe(_tracker!, this);
-            var injector = new AppInputInjector(this);
-            var logger = new TextLogger(AppendLog);
-            foreach (var document in runnable)
+            if (_settings.UseChildProcessRunner)
             {
-                _runCts.Token.ThrowIfCancellationRequested();
-                _runIndex++;
-                SetRunBadge(true, $"运行中 {_runIndex}/{_runTotal}");
-                SetStatus($"正在运行：{document.Name}（{_runIndex}/{_runTotal}）");
-                var engine = new ScriptEngine(injector, probe, logger, this, focusLocator: _focusLocator, windowManager: _windowManager, colorProbe: _colorProbe, textSnippetProvider: _snippetProvider, gridCellLocator: _gridCellLocator);
-                var result = await engine.RunAsync(document, _runCts.Token).ConfigureAwait(true);
-                SetStatus($"脚本 {document.Name} 结束：{result.Message}；执行 {result.Executed} 步，用时 {result.ElapsedMs} ms。");
+                // 子进程模式：脚本在独立进程执行，卡死可直接 Kill，不拖垮界面
+                SetStatus($"正在运行 {_runTotal} 个脚本（独立执行进程）…");
+                _runnerClient = new ScriptRunnerClient();
+                bool anyFailure = await _runnerClient.RunAsync(
+                    runnable,
+                    _snippetBundle.Snippets,
+                    title,
+                    msg => Dispatcher.Invoke(() => SetStatus(msg)),
+                    (name, executed, round, total) => Dispatcher.Invoke(() =>
+                    {
+                        _statusWindow?.Update(name, executed, round, total);
+                        if (_tray != null) _tray.Text = $"键鼠精灵 运行中：{name} · 第 {Math.Max(1, round)}/{total} 轮";
+                    }),
+                    _runCts.Token).ConfigureAwait(true);
+                SetStatus(anyFailure
+                    ? $"全部 {_runTotal} 个脚本运行结束（部分脚本报告失败）。"
+                    : $"全部 {_runTotal} 个脚本运行结束。");
             }
-            SetStatus($"全部 {_runTotal} 个脚本运行结束。");
+            else
+            {
+                // 进程内模式（可回退）：保留原有执行路径
+                var probe = new AppEnvironmentProbe(_tracker!, this);
+                var injector = new AppInputInjector(this);
+                var logger = new TextLogger(AppendLog);
+                foreach (var document in runnable)
+                {
+                    _runCts.Token.ThrowIfCancellationRequested();
+                    _runIndex++;
+                    SetRunBadge(true, $"运行中 {_runIndex}/{_runTotal}");
+                    SetStatus($"正在运行：{document.Name}（{_runIndex}/{_runTotal}）");
+                    var engine = new ScriptEngine(injector, probe, logger, this, focusLocator: _focusLocator, windowManager: _windowManager, colorProbe: _colorProbe, textSnippetProvider: _snippetProvider, gridCellLocator: _gridCellLocator);
+                    var result = await engine.RunAsync(document, _runCts.Token).ConfigureAwait(true);
+                    SetStatus($"脚本 {document.Name} 结束：{result.Message}；执行 {result.Executed} 步，用时 {result.ElapsedMs} ms。");
+                }
+                SetStatus($"全部 {_runTotal} 个脚本运行结束。");
+            }
         }
         catch (OperationCanceledException)
         {
@@ -508,6 +563,8 @@ public partial class MainWindow : Window, IRunProgress
         {
             _statusWindow?.Close();
             _statusWindow = null;
+            _runnerClient?.Stop();
+            _runnerClient = null;
             _runCts.Dispose();
             _runCts = null;
             _busy = false;
@@ -524,6 +581,8 @@ public partial class MainWindow : Window, IRunProgress
 
     private void StopRun()
     {
+        // 子进程模式下 CancellationToken 无法跨进程，必须直接 Kill 执行进程
+        _runnerClient?.Stop();
         if (_runCts == null) return;
         _runCts.Cancel();
         SetStatus("已发出停止请求。");
@@ -2120,6 +2179,7 @@ public partial class MainWindow : Window, IRunProgress
     private void CleanupOnExit()
     {
         _runCts?.Cancel();
+        _runnerClient?.Stop();
         CSharpScriptRunner.KillAllWorkers();
         _statusWindow?.Close();
         _statusWindow = null;
@@ -2134,6 +2194,7 @@ public partial class MainWindow : Window, IRunProgress
         _passwordWindow?.Close();
         _passwordWindow = null;
         _foregroundTimer?.Stop();
+        _gcTimer?.Stop();
         _hotkeys?.Dispose();
         _recorder.Dispose();
         _tray?.Dispose();
