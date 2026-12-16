@@ -553,8 +553,11 @@ public sealed class SequenceCommand : ScriptCommand
     [Description("结束方式：ByCount 按生成数量、ByEnd 按结束值。")]
     public SequenceEndMode EndMode { get; set; } = SequenceEndMode.ByCount;
 
-    [Description("EndMode=ByCount 时的生成数量（含起始值）。")]
+    [Description("EndMode=ByCount 时的生成数量（含起始值）。若填写了 CountExpression，则优先使用表达式结果。")]
     public int Count { get; set; } = 10;
+
+    [Description("生成数量表达式（仅 ByCount 有效）：支持 {{变量}} 与四则运算，如 {{n}} 或 {{n}} * 2。留空则用 Count 数值；计算失败会写入状态栏并回退到 Count。旧脚本未填该属性，行为不变。")]
+    public string CountExpression { get; set; } = "";
 
     [Description("EndMode=ByEnd 时的结束值（十进制整数，支持 {{变量}} 与表达式）；生成到不超过该值为止。")]
     public string EndValue { get; set; } = "100";

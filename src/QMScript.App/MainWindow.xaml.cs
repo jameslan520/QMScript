@@ -23,6 +23,8 @@ using Point = System.Windows.Point;
 using SystemColors = System.Windows.SystemColors;
 using TreeView = System.Windows.Controls.TreeView;
 using TextBox = System.Windows.Controls.TextBox;
+using OpenFileDialog = Microsoft.Win32.OpenFileDialog;
+using SaveFileDialog = Microsoft.Win32.SaveFileDialog;
 
 namespace QMScript.App;
 
@@ -46,6 +48,7 @@ public partial class MainWindow : Window, IRunProgress
     private sealed class BranchTag
     {
         public string Branch { get; init; } = "";
+        public string OwnerId { get; init; } = ""; // 所属 IfCommand 的 Id，用于保持展开状态
     }
 
     private sealed class DragPayload
@@ -55,14 +58,21 @@ public partial class MainWindow : Window, IRunProgress
 
     private const string Ungrouped = "未分组";
     private const string ExampleGroup = "示例";
+    private const string FilterAll = "全部";
+    private const string FilterChecked = "已勾选";
+    private const string FilterUnchecked = "未勾选";
     private readonly ObservableCollection<ScriptDocument> _scripts = new();
     private readonly ObservableCollection<object> _scriptRows = new();
     private readonly HashSet<string> _collapsedGroups = new(StringComparer.OrdinalIgnoreCase);
+    // 命令树节点的展开状态（key = 命令 Id，If 分支用 "Id|Then"/"Id|Else"），RefreshTree 全量重建时保留
+    private readonly HashSet<string> _expandedNodeIds = new(StringComparer.Ordinal);
+    private bool _treeExpansionCaptured; // 捕获是否来自当前脚本（否则沿用默认全展开）
     private bool _syncingScriptList;
     private bool _syncingGroup;
     private bool _syncingFilter;
     private bool _syncingTemplate;
     private bool _syncingSnippet;
+    private ScriptDocument? _contextTarget; // 右键菜单当前指向的脚本
     private readonly InputRecorder _recorder = new();
     private readonly IFocusLocator _focusLocator = new FocusLocator();
     private readonly AppSettings _settings = AppSettings.Load();
@@ -804,6 +814,7 @@ public partial class MainWindow : Window, IRunProgress
 
     private void RefreshTree()
     {
+        CaptureTreeExpansion();
         var keep = _multiSelected.Where(c => CommandExists(c)).ToList();
         CommandTree.Items.Clear();
         if (_current == null)
@@ -816,6 +827,33 @@ public partial class MainWindow : Window, IRunProgress
         foreach (var command in keep) _multiSelected.Add(command);
         _selectionAnchor = keep.LastOrDefault();
         ApplySelectionVisual();
+    }
+
+    /// <summary>
+    /// 重建命令树前记录所有展开节点的 Id，避免粘贴/删除/插入后循环块被折叠。
+    /// 仅当树上现有节点仍属于当前脚本时才捕获（首次加载 / 切换脚本时列表为空或属于旧脚本，
+    /// 此时不恢复、让节点按 XAML 默认全展开）。
+    /// </summary>
+    private void CaptureTreeExpansion()
+    {
+        _expandedNodeIds.Clear();
+        _treeExpansionCaptured = false;
+        if (_current == null || CommandTree.Items.Count == 0) return;
+
+        // 树上第一个命令若不属于当前脚本，说明是切换脚本场景，跳过捕获
+        var first = EnumerateTreeItems(CommandTree.Items)
+            .Select(i => i.Tag).OfType<ScriptCommand>().FirstOrDefault();
+        if (first == null || !FindListAndIndex(_current.Commands, first, out _, out _)) return;
+
+        foreach (var item in EnumerateTreeItems(CommandTree.Items))
+        {
+            if (!item.IsExpanded) continue;
+            if (item.Tag is ScriptCommand cmd)
+                _expandedNodeIds.Add(cmd.Id);
+            else if (item.Tag is BranchTag bt && !string.IsNullOrEmpty(bt.OwnerId))
+                _expandedNodeIds.Add(bt.OwnerId + "|" + bt.Branch);
+        }
+        _treeExpansionCaptured = true;
     }
 
     private static IEnumerable<TreeViewItem> EnumerateTreeItems(ItemCollection items)
@@ -849,9 +887,13 @@ public partial class MainWindow : Window, IRunProgress
         }
     }
 
+    // 计算节点是否展开：有有效的捕获状态时精确恢复，否则默认全展开
+    private bool NodeExpanded(string id) => !_treeExpansionCaptured || _expandedNodeIds.Contains(id);
+
     private void AddTreeItem(ItemCollection items, ScriptCommand command)
     {
         var item = new TreeViewItem { Header = Describe(command), Tag = command };
+        item.IsExpanded = NodeExpanded(command.Id);
         items.Add(item);
         switch (command)
         {
@@ -860,10 +902,20 @@ public partial class MainWindow : Window, IRunProgress
                 break;
             case IfCommand branch:
             {
-                var thenNode = new TreeViewItem { Header = "条件成立", Tag = new BranchTag { Branch = "Then" } };
+                var thenNode = new TreeViewItem
+                {
+                    Header = "条件成立",
+                    Tag = new BranchTag { Branch = "Then", OwnerId = branch.Id },
+                    IsExpanded = NodeExpanded(branch.Id + "|Then")
+                };
                 foreach (var child in branch.Then) AddTreeItem(thenNode.Items, child);
                 item.Items.Add(thenNode);
-                var elseNode = new TreeViewItem { Header = "条件不成立", Tag = new BranchTag { Branch = "Else" } };
+                var elseNode = new TreeViewItem
+                {
+                    Header = "条件不成立",
+                    Tag = new BranchTag { Branch = "Else", OwnerId = branch.Id },
+                    IsExpanded = NodeExpanded(branch.Id + "|Else")
+                };
                 foreach (var child in branch.Else) AddTreeItem(elseNode.Items, child);
                 item.Items.Add(elseNode);
                 break;
@@ -1657,14 +1709,25 @@ public partial class MainWindow : Window, IRunProgress
     private void RefreshScriptList()
     {
         _syncingScriptList = true;
-        string filter = GroupFilterBox.SelectedItem as string ?? "全部";
+        string filter = GroupFilterBox.SelectedItem as string ?? FilterAll;
+        bool checkedFilter = string.Equals(filter, FilterChecked, StringComparison.OrdinalIgnoreCase);
+        bool uncheckedFilter = string.Equals(filter, FilterUnchecked, StringComparison.OrdinalIgnoreCase);
+        bool checkingFilter = checkedFilter || uncheckedFilter;
         var selected = ScriptList.SelectedItems.Cast<object>().OfType<ScriptDocument>().ToList();
 
         _scriptRows.Clear();
         foreach (string group in AllGroupNames())
         {
-            if (filter != "全部" && !string.Equals(group, filter, StringComparison.OrdinalIgnoreCase)) continue;
+            // 勾选类筛选跨所有分组；分组类筛选只显示对应分组
+            if (!checkingFilter && filter != FilterAll &&
+                !string.Equals(group, filter, StringComparison.OrdinalIgnoreCase)) continue;
+
             var scripts = _scripts.Where(s => string.Equals(s.Group, group, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (checkedFilter) scripts = scripts.Where(s => s.IsSelected).ToList();
+            else if (uncheckedFilter) scripts = scripts.Where(s => !s.IsSelected).ToList();
+
+            // 分组筛选保留空分组标题，勾选筛选隐藏空分组
+            if (checkingFilter && scripts.Count == 0) continue;
             bool expanded = !_collapsedGroups.Contains(group);
             _scriptRows.Add(new ScriptGroupHeader { Name = group, Count = scripts.Count, IsExpanded = expanded });
             if (expanded)
@@ -1687,11 +1750,11 @@ public partial class MainWindow : Window, IRunProgress
         ScriptGroupBox.ItemsSource = groups;
         ScriptGroupBox.SelectedItem = _current?.Group ?? Ungrouped;
 
-        var filters = new List<string> { "全部" };
+        var filters = new List<string> { FilterAll, FilterChecked, FilterUnchecked };
         filters.AddRange(groups);
         GroupFilterBox.ItemsSource = filters;
         GroupFilterBox.SelectedItem = filters.Contains(previousFilter ?? "", StringComparer.Ordinal)
-            ? previousFilter : "全部";
+            ? previousFilter : FilterAll;
 
         _syncingFilter = false;
         _syncingGroup = false;
@@ -1753,13 +1816,63 @@ public partial class MainWindow : Window, IRunProgress
 
     private void ScriptList_ContextMenuOpening(object sender, ContextMenuEventArgs e)
     {
+        // 找到右键指向的脚本：从事件源向上查找 ListBoxItem
+        _contextTarget = null;
+        DependencyObject? dep = e.OriginalSource as DependencyObject;
+        while (dep != null && dep is not ListBoxItem)
+            dep = VisualTreeHelper.GetParent(dep);
+        if (dep is ListBoxItem item) _contextTarget = item.DataContext as ScriptDocument;
+
+        // 右键目标若未被选中，则改为只选中它（保留已有多选时不打扰）
+        if (_contextTarget != null && !ScriptList.SelectedItems.Contains(_contextTarget))
+            ScriptList.SelectedItem = _contextTarget;
+
+        bool hasTarget = _contextTarget != null;
+        OpenScriptMenu.IsEnabled = hasTarget;
+        RenameScriptMenu.IsEnabled = hasTarget;
+        CopyScriptMenu.IsEnabled = hasTarget;
+        DuplicateScriptMenu.IsEnabled = hasTarget;
+
         MoveToGroupMenu.Items.Clear();
         foreach (string group in AllGroupNames())
         {
-            var item = new System.Windows.Controls.MenuItem { Header = group, Tag = group };
-            item.Click += MoveScriptToGroupMenu_Click;
-            MoveToGroupMenu.Items.Add(item);
+            var menuItem = new System.Windows.Controls.MenuItem { Header = group, Tag = group };
+            menuItem.Click += MoveScriptToGroupMenu_Click;
+            MoveToGroupMenu.Items.Add(menuItem);
         }
+    }
+
+    private void OpenScriptMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (_contextTarget != null) ScriptList.SelectedItem = _contextTarget;
+    }
+
+    private void RenameScriptMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (_contextTarget != null) RenameScript(_contextTarget);
+    }
+
+    private void CopyScriptMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (_contextTarget != null) CopyScriptToClipboard(_contextTarget);
+    }
+
+    private void DuplicateScriptMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (_contextTarget == null) return;
+        string baseName = string.IsNullOrWhiteSpace(_contextTarget.Name) ? "脚本" : _contextTarget.Name;
+        string name = baseName;
+        int n = 1;
+        while (_scripts.Any(s => string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase)))
+            name = $"{baseName}（副本{n++}）";
+        var copy = ScriptSerializer.Clone(_contextTarget) ?? new ScriptDocument();
+        copy.Name = name;
+        copy.IsSelected = false;
+        _scripts.Add(copy);
+        SaveScripts();
+        RefreshScriptList();
+        ScriptList.SelectedItem = copy;
+        SetStatus($"已创建副本：{copy.Name}");
     }
 
     private void MoveScriptToGroupMenu_Click(object sender, RoutedEventArgs e)
@@ -1830,21 +1943,76 @@ public partial class MainWindow : Window, IRunProgress
             {
                 doc.IsSelected = check.IsChecked == true;
                 SaveScripts();
+                RefreshListIfCheckingFilter();
                 SetStatus($"脚本“{doc.Name}”已{(doc.IsSelected ? "勾选" : "取消勾选")}。");
             }
         }
         e.Handled = true;
     }
 
-    // 点击脚本名称切换到该脚本进行编辑
+    // ---------- 批量勾选操作 ----------
+
+    private bool IsCheckingFilter =>
+        string.Equals(GroupFilterBox.SelectedItem as string, FilterChecked, StringComparison.Ordinal) ||
+        string.Equals(GroupFilterBox.SelectedItem as string, FilterUnchecked, StringComparison.Ordinal);
+
+    private void RefreshListIfCheckingFilter()
+    {
+        if (IsCheckingFilter) RefreshScriptList();
+    }
+
+    private void CheckAllScripts_Click(object sender, RoutedEventArgs e)
+    {
+        foreach (var s in _scripts) s.IsSelected = true;
+        SaveScripts();
+        RefreshScriptList();
+        SetStatus($"已勾选全部 {_scripts.Count} 个脚本。");
+    }
+
+    private void UncheckAllScripts_Click(object sender, RoutedEventArgs e)
+    {
+        foreach (var s in _scripts) s.IsSelected = false;
+        SaveScripts();
+        RefreshScriptList();
+        SetStatus("已取消全部脚本的勾选。");
+    }
+
+    private void InvertCheckScripts_Click(object sender, RoutedEventArgs e)
+    {
+        foreach (var s in _scripts) s.IsSelected = !s.IsSelected;
+        SaveScripts();
+        RefreshScriptList();
+        SetStatus($"已反选勾选，当前勾选 {_scripts.Count(s => s.IsSelected)} 个。");
+    }
+
+    private void CheckSelectedScripts_Click(object sender, RoutedEventArgs e)
+    {
+        var scripts = SelectedScripts();
+        foreach (var s in scripts) s.IsSelected = true;
+        SaveScripts();
+        RefreshScriptList();
+        SetStatus($"已勾选选中的 {scripts.Count} 个脚本。");
+    }
+
+    private void UncheckSelectedScripts_Click(object sender, RoutedEventArgs e)
+    {
+        var scripts = SelectedScripts();
+        foreach (var s in scripts) s.IsSelected = false;
+        SaveScripts();
+        RefreshScriptList();
+        SetStatus($"已取消勾选选中的 {scripts.Count} 个脚本。");
+    }
+
+    // 点击脚本名称：选择交给 ListBox 原生处理（SelectionMode=Extended 支持 Ctrl/Shift 多选），
+    // 当前编辑对象的切换由 ScriptList_SelectionChanged 完成。
+    // 切勿在此把 SelectedItem 强制设为 doc —— 给 SelectedItem 赋值会清空 SelectedItems 集合、
+    // 只保留当前项，导致 Ctrl/Shift 多选被覆盖成单选（表现为“多选时灵时不灵”）。
     private void ScriptName_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
-        if (sender is FrameworkElement element && element.DataContext is ScriptDocument doc)
-        {
-            if (!ReferenceEquals(ScriptList.SelectedItem, doc)) ScriptList.SelectedItem = doc;
-            else SetStatus($"正在编辑脚本：{doc.Name}");
-        }
-        e.Handled = true;
+        if (sender is FrameworkElement element && element.DataContext is ScriptDocument doc &&
+            ReferenceEquals(ScriptList.SelectedItem, doc))
+            SetStatus($"正在编辑脚本：{doc.Name}");
+        // 不改动 SelectedItems，也不 e.Handled，避免干扰原生选择
     }
 
     private void ExpandCodeButton_Click(object sender, RoutedEventArgs e)
@@ -1877,35 +2045,29 @@ public partial class MainWindow : Window, IRunProgress
         SetStatus($"已创建脚本：{doc.Name}");
     }
 
-    private void RenameScriptButton_Click(object sender, RoutedEventArgs e)
+    private void RenameScript(ScriptDocument script)
     {
-        if (_current == null) return;
-        string oldName = _current.Name;
+        string oldName = script.Name;
         var dialog = new RenameDialog(oldName) { Owner = this };
         if (dialog.ShowDialog() != true) return;
         string oldSafe = string.Join("_", oldName.Split(Path.GetInvalidFileNameChars()));
         try { File.Delete(Path.Combine(_scriptsDir, oldSafe + ".json")); }
         catch { }
-        _current.Name = dialog.ScriptName;
+        script.Name = dialog.ScriptName;
         SaveScripts();
         RefreshScriptList();
-        RefreshJson();
-        SetStatus($"脚本已重命名为：{_current.Name}");
+        if (ReferenceEquals(script, _current)) RefreshJson();
+        SetStatus($"脚本已重命名为：{script.Name}");
     }
 
-    private void CopyScriptButton_Click(object sender, RoutedEventArgs e)
+    private void CopyScriptToClipboard(ScriptDocument script)
     {
-        if (_current == null)
-        {
-            SetStatus("请先选择一个脚本再复制。");
-            return;
-        }
         try
         {
-            if (EditorTabs.SelectedIndex == 1) ApplyJson(false);
-            string json = ScriptSerializer.ToJson(_current);
+            if (EditorTabs.SelectedIndex == 1 && ReferenceEquals(script, _current)) ApplyJson(false);
+            string json = ScriptSerializer.ToJson(script);
             System.Windows.Clipboard.SetText(json);
-            SetStatus($"已复制脚本“{_current.Name}”到剪贴板（JSON）。");
+            SetStatus($"已复制脚本“{script.Name}”到剪贴板（JSON）。");
         }
         catch (Exception ex)
         {
@@ -1950,19 +2112,168 @@ public partial class MainWindow : Window, IRunProgress
         SetStatus($"已粘贴脚本：{doc.Name}（{doc.Commands.Count} 条命令）。");
     }
 
-    private void DeleteScriptButton_Click(object sender, RoutedEventArgs e)
+    // ---------- 脚本批量导入 / 导出 ----------
+
+    private void ExportScriptsButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_current == null) return;
-        if (MessageBox.Show($"删除脚本“{_current.Name}”？", "确认", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-        string safe = string.Join("_", _current.Name.Split(Path.GetInvalidFileNameChars()));
-        _scripts.Remove(_current);
-        try { File.Delete(Path.Combine(_scriptsDir, safe + ".json")); }
-        catch { }
-        _current = null;
+        if (EditorTabs.SelectedIndex == 1) ApplyJson(false);
+
+        // 勾选了多个则询问“仅导出勾选”还是“全部”，否则直接导出全部
+        var checkedScripts = _scripts.Where(s => s.IsSelected).ToList();
+        var toExport = checkedScripts;
+        if (checkedScripts.Count > 1)
+        {
+            var answer = MessageBox.Show(
+                $"当前勾选了 {checkedScripts.Count} 个脚本。\n\n" +
+                "“是” = 仅导出勾选的脚本；\n“否” = 导出全部脚本；\n“取消” = 放弃导出。",
+                "批量导出", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+            if (answer == MessageBoxResult.Cancel) return;
+            if (answer == MessageBoxResult.No) toExport = _scripts.ToList();
+        }
+        else
+        {
+            toExport = _scripts.ToList();
+        }
+
+        if (toExport.Count == 0)
+        {
+            SetStatus("没有可导出的脚本。");
+            return;
+        }
+
+        var dialog = new SaveFileDialog
+        {
+            Filter = "脚本库 (*.json)|*.json|所有文件 (*.*)|*.*",
+            DefaultExt = ".json",
+            FileName = $"键鼠精灵脚本库_{DateTime.Now:yyyyMMdd_HHmm}.json"
+        };
+        if (dialog.ShowDialog() != true) return;
+        try
+        {
+            var groups = toExport.Select(s => s.Group).Where(g => !string.IsNullOrWhiteSpace(g));
+            string json = ScriptBundle.Create(groups, toExport).ToJson();
+            File.WriteAllText(dialog.FileName, json, new System.Text.UTF8Encoding(false));
+            SetStatus($"已导出 {toExport.Count} 个脚本到：{dialog.FileName}");
+            MessageBox.Show($"已导出 {toExport.Count} 个脚本及分组到：\n{dialog.FileName}",
+                "导出完成", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("导出失败：" + ex.Message, "导出失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void ImportScriptsButton_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Filter = "脚本库 (*.json)|*.json|所有文件 (*.*)|*.*",
+            Multiselect = true,
+            Title = "批量导入脚本库（可按 Ctrl/Shift 一次选择多个文件）"
+        };
+        if (dialog.ShowDialog() != true) return;
+
+        var bundles = new List<ScriptBundle>();
+        foreach (string file in dialog.FileNames)
+        {
+            try
+            {
+                if (ScriptBundle.TryParse(File.ReadAllText(file), out var b) && b != null)
+                    bundles.Add(b);
+            }
+            catch { }
+        }
+        if (bundles.Count == 0)
+        {
+            MessageBox.Show("未能识别脚本数据。请确认选择的是由“批量导出”生成的脚本库 JSON。",
+                "导入失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        int incoming = bundles.Sum(b => b.Scripts.Count);
+        var incomingNames = bundles.SelectMany(b => b.Scripts).Select(s => s.Name)
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        int dupCount = incomingNames.Count(n => _scripts.Any(s => string.Equals(s.Name, n, StringComparison.OrdinalIgnoreCase)));
+        var incomingGroups = bundles.SelectMany(b => b.Groups)
+            .Where(g => !string.IsNullOrWhiteSpace(g))
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+        var answer = MessageBox.Show(
+            $"从 {bundles.Count} 个文件读到 {incoming} 个脚本、{incomingGroups.Count} 个分组；" +
+            $"其中 {dupCount} 个与现有脚本重名。\n\n" +
+            "“是” = 替换同名脚本（用导入内容覆盖）；\n" +
+            "“否” = 跳过同名脚本（仅追加新脚本）；\n" +
+            "“取消” = 放弃导入。",
+            "批量导入", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+        if (answer == MessageBoxResult.Cancel) return;
+        bool replace = answer == MessageBoxResult.Yes;
+
+        int added = 0, replaced = 0, skipped = 0;
+        foreach (var bundle in bundles)
+        {
+            foreach (var src in bundle.Scripts)
+            {
+                var existing = _scripts.FirstOrDefault(s => string.Equals(s.Name, src.Name, StringComparison.OrdinalIgnoreCase));
+                if (existing != null)
+                {
+                    if (!replace) { skipped++; continue; }
+                    existing.Group = src.Group;
+                    existing.IsSelected = src.IsSelected;
+                    existing.RepeatCount = src.RepeatCount;
+                    existing.Commands = src.Commands;
+                    replaced++;
+                }
+                else
+                {
+                    _scripts.Add(src);
+                    added++;
+                }
+            }
+            foreach (string g in bundle.Groups)
+                if (!string.IsNullOrWhiteSpace(g) && !_settings.ScriptGroups.Contains(g, StringComparer.OrdinalIgnoreCase))
+                    _settings.ScriptGroups.Add(g);
+        }
+
+        SaveScripts();
+        _settings.Save();
+        RefreshGroupBox();
+        RefreshScriptList();
+        SetStatus($"批量导入完成：新增 {added}、替换 {replaced}、跳过 {skipped} 个脚本。");
+        MessageBox.Show($"批量导入完成：新增 {added} 个、替换 {replaced} 个、跳过 {skipped} 个脚本。\n" +
+            $"分组 {incomingGroups.Count} 个已合并。",
+            "导入完成", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private void DeleteScriptsMenu_Click(object sender, RoutedEventArgs e)
+    {
+        // 右键目标若在选中集中，删除整个多选集合；否则只删右键目标
+        var toDelete = ScriptList.SelectedItems.Cast<object>().OfType<ScriptDocument>().ToList();
+        if (_contextTarget != null && !toDelete.Contains(_contextTarget))
+            toDelete = new List<ScriptDocument> { _contextTarget };
+        DeleteScripts(toDelete);
+    }
+
+    private void DeleteScripts(IReadOnlyList<ScriptDocument> scripts)
+    {
+        if (scripts.Count == 0) { SetStatus("请先选择要删除的脚本。"); return; }
+        string prompt = scripts.Count == 1
+            ? $"删除脚本“{scripts[0].Name}”？"
+            : $"删除选中的 {scripts.Count} 个脚本？\n{string.Join("\n", scripts.Take(8).Select(s => "· " + s.Name))}{(scripts.Count > 8 ? "\n…" : "")}";
+        if (MessageBox.Show(prompt, "确认删除", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+
+        foreach (var script in scripts.ToList())
+        {
+            string safe = string.Join("_", script.Name.Split(Path.GetInvalidFileNameChars()));
+            _scripts.Remove(script);
+            try { File.Delete(Path.Combine(_scriptsDir, safe + ".json")); }
+            catch { }
+        }
+        if (_current != null && scripts.Contains(_current)) _current = null;
         RefreshScriptList();
         RefreshTree();
         RefreshJson();
         SaveScripts();
+        SetStatus($"已删除 {scripts.Count} 个脚本。");
     }
 
     private void SaveButton_Click(object sender, RoutedEventArgs e)

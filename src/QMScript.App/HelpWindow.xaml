@@ -81,9 +81,12 @@
                 <Paragraph Foreground="#FFC00000" Margin="0,4,0,0"><Bold>安全提示</Bold>：Basic Auth 密码以 Base64 传输（非加密），仅适合本机 / 局域网可信环境临时传文件，请勿在公网使用；绑定到“+”且未启用密码时局域网任何人可访问，建议开启密码验证。用完点“停止服务”或关闭窗口即自动停止，关闭主窗口（退出程序）也会一并停止。</Paragraph>
 
                 <Paragraph Style="{StaticResource H2}">三、脚本列表与管理</Paragraph>
-                <Paragraph Margin="0,0,0,4"><Bold>新建 / 删除 / 重命名 / 保存</Bold>：左侧列表上方的四个按钮。脚本自动保存到数据目录，绿色版为程序目录 Data 文件夹。</Paragraph>
-                <Paragraph Margin="0,0,0,4"><Bold>勾选运行</Bold>：点击列表项左侧的<Bold>复选框</Bold>决定热键触发时执行哪些脚本（可多选）；一个都不勾选则回退运行当前编辑的脚本。<Bold>点击脚本名称</Bold>则是切换到该脚本进行编辑，不会改变勾选状态。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>新建 / 保存</Bold>：左侧列表上方的按钮；<Bold>删除 / 重命名 / 复制脚本</Bold>已移入<Bold>右键菜单</Bold>，在脚本上点右键即可操作（支持多选批量删除）。脚本自动保存到数据目录，绿色版为程序目录 Data 文件夹。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>勾选运行与批量选择</Bold>：点击列表项左侧的<Bold>复选框</Bold>决定热键触发时执行哪些脚本（可多选）；一个都不勾选则回退运行当前编辑的脚本。<Bold>点击脚本名称</Bold>切换到该脚本编辑，不改变勾选状态。列表支持 <Bold>Ctrl/Shift 多选</Bold>；工具栏“勾选”一行提供<Bold>全选 / 全不选 / 反选 / 勾选选中</Bold>批量操作，右键菜单也有对应的“勾选/取消勾选选中脚本”。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>脚本右键菜单</Bold>：在脚本上点右键可执行“打开编辑”“重命名”“复制脚本到剪贴板”“创建副本”“勾选/取消勾选选中脚本”“全选/全不/反选勾选”“移到分组 / 移到未分组”“删除选中脚本”。多选时可一次批量删除、批量勾选或批量移组。</Paragraph>
                 <Paragraph Margin="0,0,0,4"><Bold>分组管理</Bold>：列表上方的“分组管理”按钮可新建、重命名、删除分组。<Bold>空分组也会作为可折叠标题行正常显示</Bold>；内置示例脚本预置在“示例”分组。按 <Bold>Ctrl/Shift</Bold> 可多选脚本，然后用“归属”下拉框 + “移入”按钮或右键菜单“移到分组”批量调整归属。删除分组时组内脚本会移到“未分组”，脚本本身不会删除。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>查看筛选</Bold>：列表上方“查看”下拉除了按分组筛选，还提供<Bold>已勾选 / 未勾选</Bold>，可跨分组只看被勾选（按运行热键会执行）或未勾选的脚本。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>批量导入 / 导出</Bold>：点“批量导出”可把多个脚本连同分组保存为一个<Bold>明文 JSON 脚本库文件</Bold>（中文不转义，可直接用记事本查看编辑）；勾选多于一个脚本时会询问“仅导出勾选”还是“导出全部”。点“批量导入”可一次选择<Bold>多个</Bold>导出的脚本库文件合并进来，脚本所属分组会自动创建。遇到与现有脚本<Bold>重名</Bold>时可选“替换同名”（用导入内容覆盖）或“跳过同名”（仅追加新脚本），也可取消。适合整体备份、换机迁移或把脚本分享给他人。与“复制脚本 / 粘贴脚本”（单个脚本、走剪贴板）互补。</Paragraph>
                 <Paragraph Margin="0,0,0,4"><Bold>运行次数</Bold>：工具栏输入框，默认 1；填 0 表示无限循环（引擎有安全上限）。</Paragraph>
 
                 <Paragraph Style="{StaticResource H2}">四、可视化编辑操作</Paragraph>
@@ -324,14 +327,14 @@
                 <Paragraph Margin="0,0,0,4"><Bold>窗口操作</Bold> — <Bold>Action</Bold>：Activate 激活、Close 关闭、Minimize 最小化、Maximize 最大化、Restore 还原、Move 移动、Resize 调整大小、MoveResize 移动并调整、Hide 隐藏、Show 显示；<LineBreak/><Bold>TargetKind</Bold>：Foreground 前台窗口、Handle 句柄、TitleContains 标题包含、ProcessContains 进程名包含；<LineBreak/><Bold>Handle</Bold>：句柄值（十进制或 0x 十六进制，支持变量）；<LineBreak/><Bold>Keyword</Bold>：标题/进程关键词；<LineBreak/><Bold>X/Y/Width/Height</Bold>：移动与调整大小的坐标和尺寸；<LineBreak/><Bold>ContinueOnError</Bold>：找不到窗口时是否只记日志不中断。</Paragraph>
 
                 <Paragraph Style="{StaticResource H3}">生成序列数值</Paragraph>
-                <Paragraph Margin="0,0,0,4"><Bold>生成序列</Bold> 一次性生成一串按规律递增/递减的数值，存入列表变量，再用“提取元素”命令逐项引用（即双大括号包裹变量名加方括号索引的写法）。<Bold>Base</Bold>：Decimal 十进制 / Octal 八进制 / Hexadecimal 十六进制；<LineBreak/><Bold>Start</Bold>：起始数值（十进制整数，支持变量与表达式）；<LineBreak/><Bold>Step</Bold>：步长/间隔（可为负数）；<LineBreak/><Bold>EndMode</Bold>：ByCount 按数量、ByEnd 按结束值；<LineBreak/><Bold>Count</Bold>：ByCount 时的生成个数；<LineBreak/><Bold>EndValue</Bold>：ByEnd 时的结束值（生成到不超过该值为止）；<LineBreak/><Bold>Prefix/Suffix</Bold>：每个数值的前缀与后缀字符（如 NO.、号、0x）；<LineBreak/><Bold>UppercaseHex</Bold>：十六进制是否大写；<LineBreak/><Bold>OutputVar</Bold>：结果列表变量名。</Paragraph>
-                <Paragraph Margin="0,0,0,4" Foreground="#FF666666" FontSize="12">示例：Start=1、Step=1、Count=10、Prefix=NO. → NO.1 … NO.10；Base=Octal、Start=10、Step=2、Count=5 → 12o 14o 16o 20o 22o；Base=Hexadecimal、Start=10、Step=16、EndValue=80、Prefix=0x → 0xA 0x1A 0x2A 0x3A 0x4A。注意 Start/Step/EndValue 均按十进制解析，仅输出时按所选进制格式化。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>生成序列</Bold> 一次性生成一串按规律递增/递减的数值，存入列表变量，再用“提取元素”命令逐项引用（即双大括号包裹变量名加方括号索引的写法）。<Bold>Base</Bold>：Decimal 十进制 / Octal 八进制 / Hexadecimal 十六进制；<LineBreak/><Bold>Start</Bold>：起始数值（十进制整数，支持变量与表达式）；<LineBreak/><Bold>Step</Bold>：步长/间隔（可为负数）；<LineBreak/><Bold>EndMode</Bold>：ByCount 按数量、ByEnd 按结束值；<LineBreak/><Bold>Count</Bold>：ByCount 时的生成个数（数字）；<LineBreak/><Bold>CountExpression</Bold>：ByCount 时的生成数量表达式，支持变量与四则运算（如 <InlineUIContainer><TextBlock Text="{}{{n}} * 2" FontFamily="Consolas" Background="#FFF2F2F2"/></InlineUIContainer>），填写后优先于 Count、计算失败回退到 Count；<LineBreak/><Bold>EndValue</Bold>：ByEnd 时的结束值（生成到不超过该值为止）；<LineBreak/><Bold>Prefix/Suffix</Bold>：每个数值的前缀与后缀字符（如 NO.、号、0x）；<LineBreak/><Bold>UppercaseHex</Bold>：十六进制是否大写；<LineBreak/><Bold>OutputVar</Bold>：结果列表变量名。</Paragraph>
+                <Paragraph Margin="0,0,0,4" Foreground="#FF666666" FontSize="12">示例：Start=1、Step=1、Count=10、Prefix=NO. → NO.1 … NO.10；Base=Octal、Start=10、Step=2、Count=5 → 12o 14o 16o 20o 22o；Base=Hexadecimal、Start=10、Step=16、EndValue=80、Prefix=0x → 0xA 0x1A 0x2A 0x3A 0x4A。数量走变量：先 SetVar 设 n=6，再令 CountExpression={{n}} → 生成 6 个；{{n}} * 2 → 12 个；配合“输入弹窗”可运行时决定生成数量。注意 Start/Step/EndValue 均按十进制解析，仅输出时按所选进制格式化。</Paragraph>
 
                 <Paragraph Style="{StaticResource H3}">屏幕取色</Paragraph>
                 <Paragraph Margin="0,0,0,4"><Bold>取色</Bold> — 读取屏幕像素颜色并存入变量。<Bold>UseCursor</Bold>：True 读取当前光标处颜色（忽略 X/Y），False 读取指定坐标；<LineBreak/><Bold>X/Y</Bold>：物理屏幕像素坐标，支持变量与表达式；<LineBreak/><Bold>Format</Bold>：Hex 输出 #RRGGBB，Rgb 输出 R,G,B，DecimalRgb 输出十进制 RRGGBB（白色为 16777215），Bgr 输出 COLORREF 整数；<LineBreak/><Bold>OutputVar</Bold>：结果变量名，之后可用变量相等条件判断颜色。</Paragraph>
 
                 <Paragraph Style="{StaticResource H3}">脚本复制 / 粘贴、恢复默认设置</Paragraph>
-                <Paragraph Margin="0,0,0,4">脚本列表上方的 <Bold>复制脚本</Bold> 把当前脚本的 JSON 复制到剪贴板，<Bold>粘贴脚本</Bold> 从剪贴板导入为新脚本（自动避免重名）。菜单 <Bold>帮助 → 恢复默认设置</Bold> 可一键恢复默认全局热键、重新生成内置示例脚本、恢复内置“使用说明.txt”；你自建的脚本不会被删除。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>复制脚本到剪贴板</Bold>已移入脚本右键菜单（把该脚本 JSON 复制到剪贴板），工具栏的<Bold>粘贴脚本</Bold>从剪贴板导入为新脚本（自动避免重名）；<Bold>批量导出 / 批量导入</Bold> 则以明文 JSON 脚本库文件一次迁移多个脚本及分组（导入支持多选文件、重名可选替换或跳过）。菜单 <Bold>帮助 → 恢复默认设置</Bold> 可一键恢复默认全局热键、重新生成内置示例脚本、恢复内置“使用说明.txt”；你自建的脚本不会被删除。</Paragraph>
 
                 <Paragraph Style="{StaticResource H2}">九、绿色便携版与运行时</Paragraph>
                 <Paragraph Margin="0,0,0,4">根目录的 <Bold>键鼠精灵.exe</Bold> 是启动器（不依赖 .NET），双击后先检测系统是否安装 .NET 10 桌面运行时，已安装则直接启动 App\键鼠精灵.exe；未安装则提示并可自动打开 RuntimeSetup 目录的运行时安装包。主程序不含运行时，需先安装运行时才能运行。</Paragraph>

@@ -54,12 +54,12 @@
         <DockPanel Grid.Column="0" Margin="0,0,10,0">
             <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,6">
                 <Button x:Name="NewScriptButton" Content="新建" MinWidth="52" Margin="0,0,4,4" Click="NewScriptButton_Click"/>
-                <Button x:Name="DeleteScriptButton" Content="删除" MinWidth="52" Margin="0,0,4,4" Click="DeleteScriptButton_Click"/>
-                <Button x:Name="RenameScriptButton" Content="重命名" MinWidth="64" Margin="0,0,4,4" Click="RenameScriptButton_Click"/>
-                <Button x:Name="CopyScriptButton" Content="复制脚本" MinWidth="64" Margin="0,0,4,4" Click="CopyScriptButton_Click"
-                        ToolTip="把选中脚本的 JSON 复制到剪贴板"/>
                 <Button x:Name="PasteScriptButton" Content="粘贴脚本" MinWidth="64" Margin="0,0,4,4" Click="PasteScriptButton_Click"
                         ToolTip="从剪贴板导入脚本（作为新脚本）"/>
+                <Button x:Name="ExportScriptsButton" Content="批量导出" MinWidth="64" Margin="0,0,4,4" Click="ExportScriptsButton_Click"
+                        ToolTip="把多个脚本及分组导出为一个明文 JSON 文件（可备份/迁移/分享）"/>
+                <Button x:Name="ImportScriptsButton" Content="批量导入" MinWidth="64" Margin="0,0,4,4" Click="ImportScriptsButton_Click"
+                        ToolTip="从一个或多个导出的 JSON 文件批量导入脚本及分组"/>
                 <Button x:Name="SaveButton" Content="保存" MinWidth="52" Margin="0,0,4,4" Click="SaveButton_Click"
                         ToolTip="保存当前脚本（脚本自动保存到数据目录，绿色版为程序目录 Data 文件夹）"/>
                 <Button x:Name="RefreshScriptsButton" Content="刷新" MinWidth="52" Margin="0,0,4,4" Click="RefreshScriptsButton_Click"
@@ -73,7 +73,7 @@
                 <TextBlock Text="查看" VerticalAlignment="Center" Margin="2,0,4,0" FontSize="12"
                            Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"/>
                 <ComboBox x:Name="GroupFilterBox" Width="82" Margin="0,0,8,0"
-                          ToolTip="筛选脚本列表，包括暂无脚本的分组"/>
+                          ToolTip="按分组或勾选状态筛选脚本列表"/>
                 <TextBlock Text="归属" VerticalAlignment="Center" Margin="0,0,4,0" FontSize="12"
                            Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"/>
                 <ComboBox x:Name="ScriptGroupBox" Width="82" Margin="0,0,4,0"
@@ -81,14 +81,39 @@
                 <Button Content="移入" Padding="6,1" Margin="4,0,0,0" Click="MoveToGroupButton_Click"
                         ToolTip="把选中的脚本移到“归属”下拉框所选分组"/>
             </WrapPanel>
-            <TextBlock DockPanel.Dock="Top" Text="脚本列表（Ctrl/Shift 多选 · 右键移组）" Margin="4,0,0,4" FontSize="12"
+            <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                <TextBlock Text="勾选" VerticalAlignment="Center" Margin="2,0,4,0" FontSize="12"
+                           Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"/>
+                <Button Content="全选" Padding="6,1" Margin="0,0,4,0" Click="CheckAllScripts_Click"
+                        ToolTip="勾选全部脚本（运行热键会执行所有勾选脚本）"/>
+                <Button Content="全不选" Padding="6,1" Margin="0,0,4,0" Click="UncheckAllScripts_Click"
+                        ToolTip="取消所有脚本的勾选"/>
+                <Button Content="反选" Padding="6,1" Margin="0,0,4,0" Click="InvertCheckScripts_Click"
+                        ToolTip="反转所有脚本的勾选状态"/>
+                <Button Content="勾选选中" Padding="6,1" Margin="0,0,4,0" Click="CheckSelectedScripts_Click"
+                        ToolTip="勾选当前多选的脚本"/>
+            </WrapPanel>
+            <TextBlock DockPanel.Dock="Top" Text="脚本列表（Ctrl/Shift 多选 · 右键重命名/复制/删除/勾选/移组）" Margin="4,0,0,4" FontSize="12"
                        Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"/>
             <ListBox x:Name="ScriptList" SelectionMode="Extended" SelectionChanged="ScriptList_SelectionChanged"
                      ContextMenuOpening="ScriptList_ContextMenuOpening">
                 <ListBox.ContextMenu>
                     <ContextMenu>
+                        <MenuItem x:Name="OpenScriptMenu" Header="打开编辑" Click="OpenScriptMenu_Click"/>
+                        <MenuItem x:Name="RenameScriptMenu" Header="重命名…" Click="RenameScriptMenu_Click"/>
+                        <MenuItem x:Name="CopyScriptMenu" Header="复制脚本到剪贴板" Click="CopyScriptMenu_Click"/>
+                        <MenuItem x:Name="DuplicateScriptMenu" Header="创建副本" Click="DuplicateScriptMenu_Click"/>
+                        <Separator/>
+                        <MenuItem x:Name="CheckSelectedMenu" Header="勾选选中脚本" Click="CheckSelectedScripts_Click"/>
+                        <MenuItem x:Name="UncheckSelectedMenu" Header="取消勾选选中脚本" Click="UncheckSelectedScripts_Click"/>
+                        <MenuItem Header="全选勾选" Click="CheckAllScripts_Click"/>
+                        <MenuItem Header="全不勾选" Click="UncheckAllScripts_Click"/>
+                        <MenuItem Header="反选勾选" Click="InvertCheckScripts_Click"/>
+                        <Separator/>
                         <MenuItem x:Name="MoveToGroupMenu" Header="移到分组"/>
                         <MenuItem Header="移到未分组" Click="MoveToUngrouped_Click"/>
+                        <Separator/>
+                        <MenuItem x:Name="DeleteScriptsMenu" Header="删除选中脚本" Click="DeleteScriptsMenu_Click"/>
                     </ContextMenu>
                 </ListBox.ContextMenu>
                 <ListBox.Resources>

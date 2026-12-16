@@ -584,6 +584,18 @@ public sealed class ScriptEngine
             else
             {
                 count = command.Count;
+                if (!string.IsNullOrWhiteSpace(command.CountExpression))
+                {
+                    try
+                    {
+                        count = (int)Math.Round(ExpressionEvaluator.EvaluateNumber(command.CountExpression, GetVar));
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.Log($"序列数量表达式计算失败：{ex.Message}，改用 Count = {command.Count}");
+                        count = command.Count;
+                    }
+                }
             }
             if (count < 0) count = 0;
             if (count > 100000) count = 100000; // 防止误操作生成过多
