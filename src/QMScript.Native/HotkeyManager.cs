@@ -11,6 +11,8 @@ public sealed class HotkeyManager : IDisposable
 
     public bool Register(int id, string combo)
     {
+        // 空组合键表示"未绑定 / 禁用"，直接跳过且不算失败。
+        if (string.IsNullOrWhiteSpace(combo)) return true;
         if (!TryParse(combo, out uint modifiers, out uint vk)) return false;
         bool ok = Win32.RegisterHotKey(_hwnd, id, modifiers, vk);
         if (ok) _hotkeys[id] = combo;

@@ -137,6 +137,47 @@ public static class DataValues
         }
     }
 
+    /// <summary>
+    /// 取 JSON 数据在指定路径处的元素个数：数组返回长度，对象返回属性数，标量返回 1。
+    /// path 用法同 GetByPath（如留空取根、rows[0].items）。返回 -1 表示数据无效或路径不存在。
+    /// </summary>
+    public static int GetLength(string? json, string? path)
+    {
+        if (string.IsNullOrEmpty(json)) return -1;
+        JsonDocument doc;
+        try { doc = JsonDocument.Parse(json); }
+        catch { return -1; }
+
+        using (doc)
+        {
+            JsonElement current = doc.RootElement;
+            if (!string.IsNullOrWhiteSpace(path))
+            {
+                foreach (var part in ParsePath(path!))
+                {
+                    if (part.IsIndex)
+                    {
+                        if (current.ValueKind != JsonValueKind.Array) return -1;
+                        if (part.Index < 0 || part.Index >= current.GetArrayLength()) return -1;
+                        current = current[part.Index];
+                    }
+                    else
+                    {
+                        if (current.ValueKind != JsonValueKind.Object) return -1;
+                        if (!current.TryGetProperty(part.Name!, out current)) return -1;
+                    }
+                }
+            }
+            return current.ValueKind switch
+            {
+                JsonValueKind.Array => current.GetArrayLength(),
+                JsonValueKind.Object => current.EnumerateObject().Count(),
+                JsonValueKind.Undefined or JsonValueKind.Null => 0,
+                _ => 1
+            };
+        }
+    }
+
     /// <summary>解析路径（如 rows[0].name 或 1,2），返回键名或索引序列。</summary>
     public static List<PathSegment> ParsePath(string path)
     {

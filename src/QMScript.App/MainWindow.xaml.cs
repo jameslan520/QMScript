@@ -34,6 +34,14 @@ public partial class MainWindow : Window, IRunProgress
     private const int HotkeyMeasure = 4;
     private const int HotkeyColor = 5;
     private const int HotkeyShowWindow = 6;
+    private const int HotkeyScreenshot = 7;
+    private const int HotkeyVideo = 8;
+    private const int HotkeyCanvas = 9;
+    private const int HotkeyPin = 10;
+    private const int HotkeyEdit = 11;
+    private const int HotkeyHttpServer = 12;
+
+    private readonly ObservableCollection<HotkeySlot> _hotkeySlots = new();
 
     private sealed class BranchTag
     {
@@ -73,6 +81,7 @@ public partial class MainWindow : Window, IRunProgress
     private ColorPickerWindow? _colorPicker;
     private WindowPickerWindow? _windowPicker;
     private PasswordGeneratorWindow? _passwordWindow;
+    private HttpServerWindow? _httpServerWindow;
     private readonly WindowManager _windowManager = new();
     private readonly ScreenColorProbe _colorProbe = new();
     private readonly GridCellLocator _gridCellLocator = new();
@@ -156,6 +165,13 @@ public partial class MainWindow : Window, IRunProgress
             "关于键鼠精灵", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
+    private void ScreenshotMenuItem_Click(object sender, RoutedEventArgs e) => StartScreenshot();
+    private void VideoMenuItem_Click(object sender, RoutedEventArgs e) => ToggleScreenRecording();
+    private void CanvasMenuItem_Click(object sender, RoutedEventArgs e) => StartDemoCanvas();
+    private void PinMenuItem_Click(object sender, RoutedEventArgs e) => PinFromClipboard();
+    private void ImageEditorMenuItem_Click(object sender, RoutedEventArgs e) => OpenImageEditor();
+    private void HttpServerMenuItem_Click(object sender, RoutedEventArgs e) => OpenHttpServer();
+
     private void MeasureMenuItem_Click(object sender, RoutedEventArgs e)
     {
         if (_measureWindow == null || !_measureWindow.IsVisible)
@@ -205,13 +221,27 @@ public partial class MainWindow : Window, IRunProgress
     {
         if (_passwordWindow == null || !_passwordWindow.IsVisible)
         {
-            _passwordWindow = new PasswordGeneratorWindow { Owner = this };
+            _passwordWindow = new PasswordGeneratorWindow(_settings) { Owner = this };
             _passwordWindow.Closed += (_, _) => _passwordWindow = null;
             _passwordWindow.Show();
         }
         else
         {
             _passwordWindow.Activate();
+        }
+    }
+
+    private void OpenHttpServer()
+    {
+        if (_httpServerWindow == null || !_httpServerWindow.IsVisible)
+        {
+            _httpServerWindow = new HttpServerWindow { Owner = this };
+            _httpServerWindow.Closed += (_, _) => _httpServerWindow = null;
+            _httpServerWindow.Show();
+        }
+        else
+        {
+            _httpServerWindow.Activate();
         }
     }
 
@@ -294,6 +324,8 @@ public partial class MainWindow : Window, IRunProgress
         _tracker = new ForegroundTracker(hwnd);
         _hotkeys = new HotkeyManager(hwnd);
         _hotkeys.HotkeyPressed += OnHotkey;
+        foreach (var slot in _settings.GetHotkeySlots()) _hotkeySlots.Add(slot);
+        HotkeyItems.ItemsSource = _hotkeySlots;
         ApplyHotkeys();
         HwndSource.FromHwnd(hwnd)?.AddHook(WndProc);
 
@@ -315,6 +347,14 @@ public partial class MainWindow : Window, IRunProgress
         menu.Items.Add("开始 / 停止录制", null, (_, _) => ToggleRecord());
         menu.Items.Add("运行勾选脚本", null, (_, _) => _ = RunCheckedScriptsAsync());
         menu.Items.Add("紧急停止", null, (_, _) => StopRun());
+        menu.Items.Add("-", null, null);
+        menu.Items.Add("截图", null, (_, _) => Dispatcher.Invoke(StartScreenshot));
+        menu.Items.Add("屏幕录制", null, (_, _) => Dispatcher.Invoke(ToggleScreenRecording));
+        menu.Items.Add("演示画布", null, (_, _) => Dispatcher.Invoke(StartDemoCanvas));
+        menu.Items.Add("贴图（剪贴板）", null, (_, _) => Dispatcher.Invoke(PinFromClipboard));
+        menu.Items.Add("图片编辑", null, (_, _) => Dispatcher.Invoke(OpenImageEditor));
+        menu.Items.Add("HTTP 文件服务器", null, (_, _) => Dispatcher.Invoke(OpenHttpServer));
+        menu.Items.Add("-", null, null);
         menu.Items.Add("使用帮助", null, (_, _) => Dispatcher.Invoke(HelpMenuItem_Click, this, new RoutedEventArgs()));
         menu.Items.Add("退出", null, (_, _) => Dispatcher.Invoke(ExitFromTray));
         _tray = new NotifyIcon
@@ -361,22 +401,63 @@ public partial class MainWindow : Window, IRunProgress
             [HotkeyStop] = _settings.StopHotkey,
             [HotkeyMeasure] = _settings.MeasureHotkey,
             [HotkeyColor] = _settings.ColorHotkey,
-            [HotkeyShowWindow] = _settings.ShowWindowHotkey
+            [HotkeyShowWindow] = _settings.ShowWindowHotkey,
+            [HotkeyScreenshot] = _settings.ScreenshotHotkey,
+            [HotkeyVideo] = _settings.VideoHotkey,
+            [HotkeyCanvas] = _settings.CanvasHotkey,
+            [HotkeyPin] = _settings.PinHotkey,
+            [HotkeyEdit] = _settings.EditHotkey,
+            [HotkeyHttpServer] = _settings.HttpServerHotkey
         };
         var failed = _hotkeys.RegisterAll(combos);
-        RecordHotkeyBox.Text = _settings.RecordHotkey;
-        RunHotkeyBox.Text = _settings.RunHotkey;
-        StopHotkeyBox.Text = _settings.StopHotkey;
-        ShowWindowHotkeyBox.Text = _settings.ShowWindowHotkey;
-        HotkeyHintText.Text = $"全局热键：{_settings.RecordHotkey} 录制 · {_settings.RunHotkey} 运行 · {_settings.StopHotkey} 停止 · {_settings.MeasureHotkey} 测距 · {_settings.ColorHotkey} 取色 · {_settings.ShowWindowHotkey} 显示主窗口";
+        RefreshHotkeySlotsFromSettings();
+        HotkeyHintText.Text = BuildHotkeyHint();
+        var failedIds = failed.Keys.ToHashSet();
+        foreach (var slot in _hotkeySlots)
+            slot.RegisterFailed = failedIds.Contains(slot.Id);
         HotkeyErrorText.Text = failed.Count > 0
-            ? "注册失败，可能被其他软件占用：" + string.Join("、", failed.Values)
+            ? "以下热键注册失败，可能被其他软件占用：" + string.Join("、", failed.Values)
             : "";
         if (failed.Count > 0)
-        {
             SetStatus("以下热键注册失败，可能被其他软件占用：" + string.Join("、", failed.Values));
+    }
+
+    /// <summary>把设置值同步到热键设置页的数据源（不写回、不注册）。</summary>
+    private void RefreshHotkeySlotsFromSettings()
+    {
+        foreach (var slot in _hotkeySlots)
+        {
+            string v = slot.Key switch
+            {
+                "record" => _settings.RecordHotkey,
+                "run" => _settings.RunHotkey,
+                "stop" => _settings.StopHotkey,
+                "measure" => _settings.MeasureHotkey,
+                "color" => _settings.ColorHotkey,
+                "showwindow" => _settings.ShowWindowHotkey,
+                "screenshot" => _settings.ScreenshotHotkey,
+                "video" => _settings.VideoHotkey,
+                "canvas" => _settings.CanvasHotkey,
+                "pin" => _settings.PinHotkey,
+                "edit" => _settings.EditHotkey,
+                "httpserver" => _settings.HttpServerHotkey,
+                "shotsave" => _settings.ShotSaveKey,
+                "shotcopy" => _settings.ShotCopyKey,
+                "shotexit" => _settings.ShotExitKey,
+                "canvasexit" => _settings.CanvasExitKey,
+                _ => slot.Value
+            };
+            slot.Value = v;
         }
     }
+
+    private static string Desc(string combo) => string.IsNullOrWhiteSpace(combo) ? "未绑定" : combo;
+
+    private string BuildHotkeyHint() =>
+        $"录制 {Desc(_settings.RecordHotkey)} · 运行 {Desc(_settings.RunHotkey)} · 停止 {Desc(_settings.StopHotkey)} · " +
+        $"测距 {Desc(_settings.MeasureHotkey)} · 取色 {Desc(_settings.ColorHotkey)} · 显示 {Desc(_settings.ShowWindowHotkey)} · " +
+        $"截图 {Desc(_settings.ScreenshotHotkey)} · 录屏 {Desc(_settings.VideoHotkey)} · 画布 {Desc(_settings.CanvasHotkey)} · " +
+        $"贴图 {Desc(_settings.PinHotkey)} · 编辑 {Desc(_settings.EditHotkey)} · 文件服务 {Desc(_settings.HttpServerHotkey)}";
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
@@ -398,6 +479,12 @@ public partial class MainWindow : Window, IRunProgress
             case HotkeyMeasure: OpenOrCaptureMeasure(); break;
             case HotkeyColor: OpenOrCaptureColor(); break;
             case HotkeyShowWindow: ShowMainWindow(); break;
+            case HotkeyScreenshot: StartScreenshot(); break;
+            case HotkeyVideo: ToggleScreenRecording(); break;
+            case HotkeyCanvas: StartDemoCanvas(); break;
+            case HotkeyPin: PinFromClipboard(); break;
+            case HotkeyEdit: OpenImageEditor(); break;
+            case HotkeyHttpServer: OpenHttpServer(); break;
         }
     }
 
@@ -976,6 +1063,7 @@ public partial class MainWindow : Window, IRunProgress
             ReadTextCommand r => $"读取文本 {r.FilePath} → {r.OutputVar}",
             ReadCsvCommand r => $"读取CSV {r.FilePath} → {r.OutputVar}（{r.OutputKind}）",
             GetItemCommand g => $"提取 {g.SourceVar}[{g.Path}] → {g.OutputVar}",
+            CountCommand c => $"取长度 {c.SourceVar}{(string.IsNullOrEmpty(c.Path) ? "" : "[" + c.Path + "]")} → {c.OutputVar}",
             WindowCommand w => $"窗口 {w.Action}（{w.TargetKind}）",
             SequenceCommand s => $"序列 {s.Base} {s.Start} 步长{s.Step} → {s.OutputVar}" + (s.EndMode == SequenceEndMode.ByCount ? $" ×{s.Count}" : $" 至{s.EndValue}"),
             GetColorCommand g => $"取色 {(g.UseCursor ? "当前光标" : $"({g.X},{g.Y})")} [{g.Format}] → {g.OutputVar}",
@@ -1033,13 +1121,14 @@ public partial class MainWindow : Window, IRunProgress
         17 => new ReadTextCommand(),
         18 => new ReadCsvCommand(),
         19 => new GetItemCommand(),
-        20 => new WindowCommand(),
-        21 => new SequenceCommand(),
-        22 => new GetColorCommand(),
-        23 => new PasswordCommand(),
-        24 => new TextSnippetCommand(),
-        25 => new GridCellClickCommand(),
-        26 => new StopCommand(),
+        20 => new CountCommand(),
+        21 => new WindowCommand(),
+        22 => new SequenceCommand(),
+        23 => new GetColorCommand(),
+        24 => new PasswordCommand(),
+        25 => new TextSnippetCommand(),
+        26 => new GridCellClickCommand(),
+        27 => new StopCommand(),
         _ => new StopCommand()
     };
 
@@ -1894,34 +1983,68 @@ public partial class MainWindow : Window, IRunProgress
 
     private void StopButton_Click(object sender, RoutedEventArgs e) => StopRun();
 
+    private HotkeySlot? FindSlot(string key) => _hotkeySlots.FirstOrDefault(s => s.Key == key);
+
     private void CaptureHotkeyButton_Click(object sender, RoutedEventArgs e)
     {
-        string slot = (sender as System.Windows.Controls.Button)?.Tag?.ToString() ?? "";
-        var dialog = new KeyCaptureWindow(KeyCaptureMode.Combo, "请按下新的热键（修饰键 + 普通键）") { Owner = this };
+        string key = (sender as System.Windows.Controls.Button)?.Tag?.ToString() ?? "";
+        var slot = FindSlot(key);
+        if (slot == null) return;
+        // 窗口内按键（如 Enter / Esc / Ctrl+S）允许只按单键；全局热键需要 修饰键+普通键。
+        var mode = slot.IsGlobal ? KeyCaptureMode.Combo : KeyCaptureMode.Combo;
+        var dialog = new KeyCaptureWindow(mode,
+            slot.IsGlobal ? "请按下新的热键（修饰键 + 普通键）" : "请按下按键（可只按单键，如 Enter / Esc）") { Owner = this };
         if (dialog.ShowDialog() != true || string.IsNullOrWhiteSpace(dialog.CapturedCombo)) return;
-        switch (slot)
-        {
-            case "record": _settings.RecordHotkey = dialog.CapturedCombo!; break;
-            case "run": _settings.RunHotkey = dialog.CapturedCombo!; break;
-            case "stop": _settings.StopHotkey = dialog.CapturedCombo!; break;
-            case "showwindow": _settings.ShowWindowHotkey = dialog.CapturedCombo!; break;
-        }
-        RecordHotkeyBox.Text = _settings.RecordHotkey;
-        RunHotkeyBox.Text = _settings.RunHotkey;
-        StopHotkeyBox.Text = _settings.StopHotkey;
-        ShowWindowHotkeyBox.Text = _settings.ShowWindowHotkey;
+        slot.Value = dialog.CapturedCombo!;
+        slot.RegisterFailed = false;
         SetStatus($"已捕获 {dialog.CapturedCombo}，点击“应用热键”后生效。");
+    }
+
+    private void ClearHotkeyButton_Click(object sender, RoutedEventArgs e)
+    {
+        string key = (sender as System.Windows.Controls.Button)?.Tag?.ToString() ?? "";
+        var slot = FindSlot(key);
+        if (slot == null) return;
+        slot.Value = "";
+        slot.RegisterFailed = false;
+        // 清除全局热键后立即生效（解绑），工具内按键则在应用时生效。
+        if (slot.IsGlobal)
+        {
+            _settings.ApplyHotkeySlots(_hotkeySlots);
+            _settings.Save();
+            ApplyHotkeys();
+            SetStatus($"已清除“{slot.Label}”热键并立即生效。");
+        }
+        else
+        {
+            SetStatus($"已清除“{slot.Label}”，点击“应用热键”后生效。");
+        }
     }
 
     private void ApplyHotkeysButton_Click(object sender, RoutedEventArgs e)
     {
-        _settings.RecordHotkey = RecordHotkeyBox.Text.Trim();
-        _settings.RunHotkey = RunHotkeyBox.Text.Trim();
-        _settings.StopHotkey = StopHotkeyBox.Text.Trim();
-        _settings.ShowWindowHotkey = ShowWindowHotkeyBox.Text.Trim();
+        _settings.ApplyHotkeySlots(_hotkeySlots);
         _settings.Save();
         ApplyHotkeys();
-        SetStatus("热键设置已保存并生效。");
+        SetStatus(HotkeyErrorText.Text.Length > 0
+            ? "热键已保存，但部分全局热键注册失败（见上方提示）。"
+            : "热键设置已保存并生效（未绑定项已禁用）。");
+    }
+
+    private void RestoreHotkeyDefaultsButton_Click(object sender, RoutedEventArgs e)
+    {
+        var defaults = new AppSettings();
+        var dslots = defaults.GetHotkeySlots();
+        foreach (var slot in _hotkeySlots)
+        {
+            var d = dslots.FirstOrDefault(x => x.Key == slot.Key);
+            if (d != null) slot.Value = d.Value;
+            slot.RegisterFailed = false;
+        }
+        _settings.ApplyHotkeySlots(_hotkeySlots);
+        _settings.Save();
+        ApplyHotkeys();
+        SetStatus("热键已恢复为默认值并生效。");
     }
 
     private void RestoreDefaultsMenuItem_Click(object sender, RoutedEventArgs e)
@@ -1944,6 +2067,16 @@ public partial class MainWindow : Window, IRunProgress
         _settings.MeasureHotkey = "Ctrl+Alt+Shift+M";
         _settings.ColorHotkey = "Ctrl+Alt+Shift+C";
         _settings.ShowWindowHotkey = "Ctrl+Alt+Shift+W";
+        _settings.ScreenshotHotkey = "Ctrl+Alt+Shift+A";
+        _settings.VideoHotkey = "Ctrl+Alt+Shift+V";
+        _settings.CanvasHotkey = "Ctrl+Alt+Shift+D";
+        _settings.PinHotkey = "Ctrl+Alt+Shift+P";
+        _settings.EditHotkey = "Ctrl+Alt+Shift+E";
+        _settings.HttpServerHotkey = "Ctrl+Alt+Shift+H";
+        _settings.ShotSaveKey = "Ctrl+S";
+        _settings.ShotCopyKey = "Enter";
+        _settings.ShotExitKey = "Esc";
+        _settings.CanvasExitKey = "Esc";
         _settings.ScriptGroups = new();
         _settings.Save();
         ApplyHotkeys();
@@ -2193,6 +2326,18 @@ public partial class MainWindow : Window, IRunProgress
         _windowPicker = null;
         _passwordWindow?.Close();
         _passwordWindow = null;
+        _httpServerWindow?.Close();
+        _httpServerWindow = null;
+        // 工具窗口：截图/画布/贴图/录制浮条
+        try { _recordingBar?.Close(); } catch { }
+        _recordingBar = null;
+        try { _demoCanvas?.Close(); } catch { }
+        _demoCanvas = null;
+        if (_screenRecorder?.IsRecording == true)
+        {
+            try { _screenRecorder.Stop(System.IO.Path.Combine(AppPaths.RecordingsDir, $"录屏_{DateTime.Now:yyyyMMdd_HHmmss}.gif")); } catch { }
+        }
+        _screenRecorder = null;
         _foregroundTimer?.Stop();
         _gcTimer?.Stop();
         _hotkeys?.Dispose();

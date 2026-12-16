@@ -389,6 +389,9 @@ public sealed class ScriptEngine
             case GetItemCommand getItem:
                 ExecuteGetItem(getItem);
                 break;
+            case CountCommand count:
+                ExecuteCount(count);
+                break;
             case WindowCommand windowCommand:
                 ExecuteWindowCommand(windowCommand);
                 break;
@@ -624,7 +627,9 @@ public sealed class ScriptEngine
                 Length = command.Length,
                 Count = command.Count,
                 ExcludeAmbiguous = command.ExcludeAmbiguous,
-                EnsureEachType = command.EnsureEachType
+                EnsureEachType = command.EnsureEachType,
+                SpecialCount = command.SpecialCount,
+                CountTarget = command.CountTarget
             };
             string[] passwords = PasswordGenerator.Generate(options, out int effectiveLength);
             if (!string.IsNullOrEmpty(command.OutputVar))
@@ -735,6 +740,16 @@ public sealed class ScriptEngine
             value = ExpressionEvaluator.Format(n);
         _variables[command.OutputVar] = value ?? "";
         _logger.Log($"提取 {command.SourceVar} 路径 {path} → {command.OutputVar} = \"{Truncate(value ?? "")}\"");
+    }
+
+    private void ExecuteCount(CountCommand command)
+    {
+        string json = GetVar(command.SourceVar);
+        string path = StringEvaluator.Concat(command.Path ?? "", GetVar, false);
+        int length = DataValues.GetLength(json, path);
+        string result = length < 0 ? StringEvaluator.Concat(command.DefaultValue, GetVar, false) : length.ToString(CultureInfo.InvariantCulture);
+        _variables[command.OutputVar] = result;
+        _logger.Log($"取长度 {command.SourceVar} 路径 {path} → {command.OutputVar} = {result}");
     }
 
     private void ExecuteWindowCommand(WindowCommand command)

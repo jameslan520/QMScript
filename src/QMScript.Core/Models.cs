@@ -108,6 +108,7 @@ public sealed class KeyNameConverter : StringConverter
 [JsonDerivedType(typeof(ReadTextCommand), "readtext")]
 [JsonDerivedType(typeof(ReadCsvCommand), "readcsv")]
 [JsonDerivedType(typeof(GetItemCommand), "getitem")]
+[JsonDerivedType(typeof(CountCommand), "count")]
 [JsonDerivedType(typeof(WindowCommand), "window")]
 [JsonDerivedType(typeof(SequenceCommand), "sequence")]
 [JsonDerivedType(typeof(GetColorCommand), "getcolor")]
@@ -489,6 +490,22 @@ public sealed class GetItemCommand : ScriptCommand
     public bool NormalizeNumber { get; set; } = true;
 }
 
+/// <summary>取列表/数组/字典的元素个数，存入变量，供循环次数表达式使用。</summary>
+public sealed class CountCommand : ScriptCommand
+{
+    [Description("来源变量名（其中的值是 JSON 列表/数组/字典），如 list、rows、dict。")]
+    public string SourceVar { get; set; } = "list";
+
+    [Description("可选路径：取嵌套数据的个数，如 rows[0].items。留空取根数据的个数；数组取长度、字典取键数、标量取 1。支持 {{变量}} 展开。")]
+    public string Path { get; set; } = "";
+
+    [Description("结果变量名，元素个数以数字文本存入，可用 {{变量名}} 引用或作为循环次数表达式 {{n}}。")]
+    public string OutputVar { get; set; } = "n";
+
+    [Description("数据无效或路径不存在时存入结果变量的默认值，默认 0。")]
+    public string DefaultValue { get; set; } = "0";
+}
+
 /// <summary>窗口基础操作：激活、关闭、最小化、最大化、还原、移动、调整大小、隐藏、显示。</summary>
 public sealed class WindowCommand : ScriptCommand
 {
@@ -593,6 +610,12 @@ public sealed class PasswordCommand : ScriptCommand
 
     [Description("是否让每个密码都至少包含一种选中的字符类型各 1 个；类型数量超过长度时会自动加长密码。")]
     public bool EnsureEachType { get; set; } = true;
+
+    [Description("指定每个密码中恰好包含的目标字符个数；0 表示不指定。目标由 CountTarget 决定，超出长度会自动收敛。")]
+    public int SpecialCount { get; set; }
+
+    [Description("SpecialCount 作用的字符池：Special=内置特殊字符、Custom=自定义字符、Mixed=特殊+自定义混合。默认 Special。")]
+    public PasswordCountTarget CountTarget { get; set; } = PasswordCountTarget.Special;
 
     [Description("结果列表变量名，生成后可用 {{变量名[0]}} 取第 1 个密码、{{变量名[1]}} 取第 2 个，以此类推。")]
     public string OutputVar { get; set; } = "passwords";

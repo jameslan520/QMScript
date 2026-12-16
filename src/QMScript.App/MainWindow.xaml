@@ -13,6 +13,14 @@
                 <MenuItem Header="退出" Click="ExitMenuItem_Click" ToolTip="完全退出程序并关闭托盘图标"/>
             </MenuItem>
             <MenuItem Header="工具">
+                <MenuItem Header="截图（框选+标注）" Click="ScreenshotMenuItem_Click"/>
+                <MenuItem Header="屏幕录制（GIF）" Click="VideoMenuItem_Click"/>
+                <MenuItem Header="演示画布" Click="CanvasMenuItem_Click"/>
+                <MenuItem Header="贴图 / 贴屏（剪贴板）" Click="PinMenuItem_Click"/>
+                <MenuItem Header="图片编辑" Click="ImageEditorMenuItem_Click"/>
+                <MenuItem Header="HTTP 文件服务器" Click="HttpServerMenuItem_Click"
+                          ToolTip="在指定目录开启 HTTP 服务，供本机/局域网上传与下载文件"/>
+                <Separator/>
                 <MenuItem Header="鼠标测距" Click="MeasureMenuItem_Click"/>
                 <MenuItem Header="颜色拾取" Click="ColorPickerMenuItem_Click"/>
                 <MenuItem Header="获取窗口句柄（含子控件）" Click="WindowPickerMenuItem_Click"/>
@@ -164,6 +172,7 @@
                     <ComboBoxItem Content="读取文本"/>
                     <ComboBoxItem Content="读取CSV"/>
                     <ComboBoxItem Content="提取元素"/>
+                    <ComboBoxItem Content="取长度"/>
                     <ComboBoxItem Content="窗口操作"/>
                     <ComboBoxItem Content="生成序列"/>
                     <ComboBoxItem Content="取色"/>
@@ -236,39 +245,61 @@
                     </Grid>
                 </TabItem>
                 <TabItem Header="热键设置">
-                    <StackPanel Margin="16">
-                        <TextBlock Text="点击“捕获”后按下想要使用的组合键；系统会检测注册冲突并提示。"
-                                   Margin="0,0,0,14" TextWrapping="Wrap"/>
-                        <Grid>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="36"/>
-                                <RowDefinition Height="36"/>
-                                <RowDefinition Height="36"/>
-                                <RowDefinition Height="36"/>
-                            </Grid.RowDefinitions>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="90"/>
-                                <ColumnDefinition Width="220"/>
-                                <ColumnDefinition Width="90"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Row="0" Grid.Column="0" Text="开始录制" VerticalAlignment="Center"/>
-                            <TextBox x:Name="RecordHotkeyBox" Grid.Row="0" Grid.Column="1" Text="Ctrl+Alt+Shift+R" VerticalAlignment="Center"/>
-                            <Button Grid.Row="0" Grid.Column="2" Content="捕获" Tag="record" Click="CaptureHotkeyButton_Click"/>
-                            <TextBlock Grid.Row="1" Grid.Column="0" Text="运行脚本" VerticalAlignment="Center"/>
-                            <TextBox x:Name="RunHotkeyBox" Grid.Row="1" Grid.Column="1" Text="Ctrl+Alt+Shift+S" VerticalAlignment="Center"/>
-                            <Button Grid.Row="1" Grid.Column="2" Content="捕获" Tag="run" Click="CaptureHotkeyButton_Click"/>
-                            <TextBlock Grid.Row="2" Grid.Column="0" Text="紧急停止" VerticalAlignment="Center"/>
-                            <TextBox x:Name="StopHotkeyBox" Grid.Row="2" Grid.Column="1" Text="Ctrl+Alt+Shift+Q" VerticalAlignment="Center"/>
-                            <Button Grid.Row="2" Grid.Column="2" Content="捕获" Tag="stop" Click="CaptureHotkeyButton_Click"/>
-                            <TextBlock Grid.Row="3" Grid.Column="0" Text="显示主窗口" VerticalAlignment="Center"/>
-                            <TextBox x:Name="ShowWindowHotkeyBox" Grid.Row="3" Grid.Column="1" Text="Ctrl+Alt+Shift+W" VerticalAlignment="Center"/>
-                            <Button Grid.Row="3" Grid.Column="2" Content="捕获" Tag="showwindow" Click="CaptureHotkeyButton_Click"/>
-                        </Grid>
-                        <TextBlock x:Name="HotkeyErrorText" Margin="0,12,0,0" TextWrapping="Wrap"
+                    <Grid Margin="16">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Text="点“捕获”后按下组合键；“清除”可解除绑定（显示为未绑定即禁用）。系统热键会检测冲突并提示。"
+                                   Margin="0,0,0,10" TextWrapping="Wrap"/>
+                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                            <ItemsControl x:Name="HotkeyItems">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,0,0,14">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="150"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="66"/>
+                                                <ColumnDefinition Width="66"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Label}" FontWeight="Medium"/>
+                                                <TextBlock Text="{Binding Group}" FontSize="11"
+                                                           Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"/>
+                                            </StackPanel>
+                                            <TextBox Grid.Column="1" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}"
+                                                     VerticalAlignment="Center" Margin="0,0,8,0"
+                                                     ToolTip="可直接键入组合键文本，或点右侧“捕获”。留空表示禁用。">
+                                                <TextBox.Style>
+                                                    <Style TargetType="TextBox">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding RegisterFailed}" Value="True">
+                                                                <Setter Property="BorderBrush" Value="OrangeRed"/>
+                                                                <Setter Property="BorderThickness" Value="2"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBox.Style>
+                                            </TextBox>
+                                            <Button Grid.Column="2" Content="捕获" Tag="{Binding Key}"
+                                                    Click="CaptureHotkeyButton_Click" Margin="0,0,4,0"/>
+                                            <Button Grid.Column="3" Content="清除" Tag="{Binding Key}"
+                                                    Click="ClearHotkeyButton_Click"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                        <TextBlock x:Name="HotkeyErrorText" Grid.Row="2" Margin="0,8,0,0" TextWrapping="Wrap"
                                    Foreground="OrangeRed" FontSize="12"/>
-                        <Button x:Name="ApplyHotkeysButton" Content="应用热键" HorizontalAlignment="Left"
-                                Margin="0,16,0,0" Click="ApplyHotkeysButton_Click"/>
-                    </StackPanel>
+                        <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,12,0,0">
+                            <Button x:Name="ApplyHotkeysButton" Content="应用热键" Click="ApplyHotkeysButton_Click"/>
+                            <Button Content="恢复此页默认值" Click="RestoreHotkeyDefaultsButton_Click" Margin="12,0,0,0"/>
+                        </StackPanel>
+                    </Grid>
                 </TabItem>
             </TabControl>
 

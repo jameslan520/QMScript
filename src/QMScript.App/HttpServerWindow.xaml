@@ -1,0 +1,141 @@
+<Window x:Class="QMScript.App.HttpServerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="HTTP 文件服务器" Height="720" Width="880" MinHeight="560" MinWidth="720"
+        ResizeMode="CanResize" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock Grid.Row="0" Text="在指定目录上开启一个临时 HTTP 服务：同一网络的设备可用浏览器访问、下载文件，也可在网页上上传文件。仅用于本机 / 局域网临时传文件。"
+                   FontSize="12" Margin="0,0,0,12" TextWrapping="Wrap"
+                   Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"/>
+
+        <!-- 服务目录 -->
+        <GroupBox Grid.Row="1" Header="服务目录（映射为网站根路径 /）" Margin="0,0,0,10">
+            <Grid Margin="8,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBox x:Name="DirBox" Grid.Column="0" VerticalAlignment="Center" Height="26"
+                         ToolTip="此文件夹的内容将通过 HTTP 提供访问；留空则使用默认 Share 目录"/>
+                <Button Grid.Column="1" Content="浏览…" Width="64" Margin="8,0,0,0" Click="BrowseDir_Click"/>
+                <Button Grid.Column="2" Content="打开目录" Width="80" Margin="6,0,0,0" Click="OpenDir_Click"/>
+                <Button Grid.Column="3" Content="默认" Width="56" Margin="6,0,0,0" Click="DefaultDir_Click"
+                        ToolTip="恢复为数据目录下的 Share 文件夹"/>
+            </Grid>
+        </GroupBox>
+
+        <!-- 端口与绑定 -->
+        <GroupBox Grid.Row="2" Header="监听设置" Margin="0,0,0,10">
+            <StackPanel Margin="8,8">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="端口" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <TextBox x:Name="PortBox" Text="8080" Width="70" VerticalAlignment="Center" Height="26"
+                             HorizontalContentAlignment="Center" ToolTip="1 - 65535，默认 8080"/>
+                    <TextBlock Text="绑定" VerticalAlignment="Center" Margin="20,0,6,0"/>
+                    <ComboBox x:Name="BindCombo" Width="230" VerticalAlignment="Center" SelectedIndex="0"
+                              SelectionChanged="BindCombo_SelectionChanged"
+                              ToolTip="仅本机最安全；所有网卡允许局域网设备访问（可能需要管理员权限或 URL 授权）">
+                        <ComboBoxItem Content="localhost（仅本机访问）"/>
+                        <ComboBoxItem Content="+（所有网卡，允许局域网访问）"/>
+                    </ComboBox>
+                    <Button x:Name="StartButton" Content="启动服务" Width="96" Margin="20,0,0,0" Click="StartStop_Click" IsDefault="True"/>
+                    <Button x:Name="CopyUrlsButton" Content="复制地址" Width="80" Margin="8,0,0,0" Click="CopyUrls_Click"
+                            ToolTip="复制全部可访问地址到剪贴板"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <CheckBox x:Name="AuthCheck" Content="启用密码验证" VerticalAlignment="Center"
+                              ToolTip="启用后，浏览器/命令行访问需输入下面设置的密码"/>
+                    <PasswordBox x:Name="AuthBox" Width="170" Height="26" Margin="10,0,0,0" VerticalAlignment="Center"
+                                 ToolTip="访问密码，建议 6 位以上"/>
+                    <TextBlock Text="用户名任意，密码填上面输入框；勾选后不填密码将拒绝所有访问。"
+                               VerticalAlignment="Center" Margin="10,0,0,0" FontSize="11" Foreground="#FF666666" TextWrapping="Wrap"/>
+                </StackPanel>
+            </StackPanel>
+        </GroupBox>
+
+        <!-- 访问地址 -->
+        <GroupBox Grid.Row="3" Header="访问地址" Margin="0,0,0,10">
+            <Grid Margin="8,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBox x:Name="UrlsBox" Grid.Column="0" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                         Height="52" FontFamily="Consolas" FontSize="12" Background="#FFF8F8F8" Padding="6"
+                         Text="尚未启动服务。"/>
+                <StackPanel Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center">
+                    <Button Content="浏览器打开" Width="96" Margin="0,0,0,6" Click="OpenBrowser_Click"/>
+                    <TextBlock x:Name="StateText" Text="状态：未启动" FontSize="12" Foreground="#FF666666" HorizontalAlignment="Center"/>
+                </StackPanel>
+            </Grid>
+        </GroupBox>
+
+        <!-- 用法说明 -->
+        <Border Grid.Row="4" Background="#FFF7F7F7" BorderBrush="#FFE0E0E0" BorderThickness="1" Padding="10,8" Margin="0,0,0,10">
+            <StackPanel>
+                <TextBlock Text="用法" FontWeight="Bold" FontSize="12" Foreground="#FF1F4E79" Margin="0,0,0,4"/>
+                <TextBlock FontFamily="Consolas" FontSize="12" TextWrapping="Wrap" Foreground="#FF444444"
+                           Text="网页浏览 / 下载：浏览器打开上面的地址，点文件名下载，点文件夹进入。"/>
+                <TextBlock FontFamily="Consolas" FontSize="12" TextWrapping="Wrap" Foreground="#FF444444"
+                           Text="网页上传：在页面上方选择文件（可多选）后点“上传”。"/>
+                <TextBlock FontFamily="Consolas" FontSize="12" TextWrapping="Wrap" Foreground="#FF444444"
+                           Text="命令行下载：curl -O http://地址/文件名    命令行上传：curl -T 本地文件 http://地址/"/>
+                <TextBlock FontFamily="Consolas" FontSize="12" TextWrapping="Wrap" Foreground="#FF444444"
+                           Text="启用密码后命令行：curl -u 任意用户名:密码 http://地址/"/>
+                <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                    <Button x:Name="UrlAclButton" Content="① 授权 URL 端口" Width="118" Height="24" Click="UrlAcl_Click"
+                            ToolTip="以管理员权限添加 urlacl，允许绑定所有网卡（非管理员运行时必需）"/>
+                    <Button x:Name="FirewallButton" Content="② 放行防火墙" Width="108" Height="24" Margin="6,0,0,0" Click="Firewall_Click"
+                            ToolTip="以管理员权限添加 TCP 入站规则，允许局域网设备访问"/>
+                    <TextBlock Text="若绑定“所有网卡”后局域网访问不了，依次点这两个按钮（会弹管理员授权），然后重启服务。"
+                               VerticalAlignment="Center" Margin="10,0,0,0" FontSize="11" Foreground="#FF1F4E79" TextWrapping="Wrap"/>
+                </StackPanel>
+                <TextBlock x:Name="SecurityTipText" Text="安全提示：未启用密码时请勿在公网或不可信网络开放；用完请点“停止服务”。"
+                           FontSize="12" TextWrapping="Wrap" Foreground="#FFC00000" Margin="0,4,0,0"/>
+            </StackPanel>
+        </Border>
+
+        <!-- 访问日志 -->
+        <GroupBox Grid.Row="5" Header="访问日志" Margin="0,0,0,0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <ListView x:Name="LogList" Grid.Row="0" Margin="6,6,6,0" FontSize="12">
+                    <ListView.View>
+                        <GridView>
+                            <GridViewColumn Header="时间" Width="72" DisplayMemberBinding="{Binding TimeText}"/>
+                            <GridViewColumn Header="方法" Width="60" DisplayMemberBinding="{Binding Method}"/>
+                            <GridViewColumn Header="路径" Width="230" DisplayMemberBinding="{Binding PathText}"/>
+                            <GridViewColumn Header="状态" Width="52" DisplayMemberBinding="{Binding Status}"/>
+                            <GridViewColumn Header="说明" Width="330" DisplayMemberBinding="{Binding Detail}"/>
+                        </GridView>
+                    </ListView.View>
+                </ListView>
+                <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="6,6,6,6">
+                    <TextBlock x:Name="LogCountText" Text="共 0 条" FontSize="11" Foreground="#FF888888"
+                               VerticalAlignment="Center" Margin="0,0,12,0"/>
+                    <Button Content="清空日志" Width="80" Click="ClearLog_Click"/>
+                </StackPanel>
+            </Grid>
+        </GroupBox>
+
+        <StackPanel Grid.Row="6" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+            <TextBlock x:Name="HintText" Text="" FontSize="11" Foreground="#FF666666" VerticalAlignment="Center" Margin="0,0,12,0" MaxWidth="560" TextWrapping="Wrap"/>
+            <Button Content="关闭" Width="80" Click="Close_Click" IsCancel="True"/>
+        </StackPanel>
+    </Grid>
+</Window>

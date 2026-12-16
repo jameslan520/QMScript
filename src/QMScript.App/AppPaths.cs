@@ -37,6 +37,15 @@ public static class AppPaths
 
     public static string ScriptsDir => Path.Combine(DataRoot, "Scripts");
 
+    /// <summary>截图保存目录（绿色版随程序，安装版在 AppData）。</summary>
+    public static string ScreenshotsDir => Path.Combine(DataRoot, "Screenshots");
+
+    /// <summary>屏幕录制 GIF 保存目录（与 SnowAir 的 Data/Recordings 对应）。</summary>
+    public static string RecordingsDir => Path.Combine(DataRoot, "Recordings");
+
+    /// <summary>HTTP 文件服务器默认共享目录。</summary>
+    public static string SharedDir => Path.Combine(DataRoot, "Share");
+
     public static string SettingsPath => Path.Combine(DataRoot, "settings.json");
 
     /// <summary>常用文本片段独立存储文件（明文 JSON，避免大量内容撑大 settings.json）。</summary>
@@ -48,5 +57,8 @@ public static class AppPaths
     public static void EnsureDirectories()
     {
         Directory.CreateDirectory(ScriptsDir);
+        Directory.CreateDirectory(ScreenshotsDir);
+        Directory.CreateDirectory(RecordingsDir);
+        Directory.CreateDirectory(SharedDir);
     }
 }

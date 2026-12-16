@@ -1,0 +1,26 @@
+<Window x:Class="QMScript.App.RegionSelectorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ShowInTaskbar="False" Topmost="True" Cursor="Cross"
+        Title="区域选择">
+    <Grid x:Name="Root">
+        <!-- 半透明遮罩：四块矩形围绕选区，选区内部无遮罩（透出真实屏幕） -->
+        <Rectangle x:Name="MaskTop" Fill="#88000000" HorizontalAlignment="Stretch" VerticalAlignment="Top"/>
+        <Rectangle x:Name="MaskBottom" Fill="#88000000" HorizontalAlignment="Stretch" VerticalAlignment="Bottom"/>
+        <Rectangle x:Name="MaskLeft" Fill="#88000000" HorizontalAlignment="Left" VerticalAlignment="Stretch"/>
+        <Rectangle x:Name="MaskRight" Fill="#88000000" HorizontalAlignment="Right" VerticalAlignment="Stretch"/>
+        <Rectangle x:Name="SelectionBorder" Stroke="#FF00BFFF" StrokeThickness="1.5" Fill="Transparent"
+                   Visibility="Collapsed"/>
+        <Border x:Name="SizeTip" Visibility="Collapsed" Background="#DD000000" Padding="6,3" CornerRadius="3"
+                VerticalAlignment="Top" HorizontalAlignment="Left">
+            <TextBlock x:Name="SizeText" Foreground="White" FontSize="12" FontFamily="Consolas"/>
+        </Border>
+        <Border VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,24,0,0"
+                Background="#CC000000" Padding="10,6" CornerRadius="4" IsHitTestVisible="False">
+            <TextBlock Foreground="#FFEEEEEE" FontSize="13" TextWrapping="Wrap" TextAlignment="Center">
+                <Run Text="拖拽框选区域  ·  "/><Run Text="双击全屏  ·  "/><Run Text="Esc 取消"/>
+            </TextBlock>
+        </Border>
+    </Grid>
+</Window>

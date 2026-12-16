@@ -59,8 +59,26 @@
                 <Paragraph Margin="0,0,0,4"><Bold>Ctrl+Alt+Shift+C</Bold> — 屏幕颜色拾取 / 重新取样</Paragraph>
                 <Paragraph Margin="0,0,0,4"><Bold>Ctrl+Alt+Shift+W</Bold> — 显示主窗口（最小化或收起到托盘后，按此键立刻唤回前台）</Paragraph>
                 <Paragraph Foreground="#FF666666" Margin="0,4,0,0">
-                    录制 / 运行 / 停止 / 显示主窗口四个热键可在“热键设置”页修改并点“应用热键”生效；测距取点默认 Ctrl+Alt+Shift+M、取色默认 Ctrl+Alt+Shift+C。若提示冲突，换一组按键即可。
+                    所有热键均可在“热键设置”页修改：点“捕获”后按下组合键，或直接键入文本；点“清除”即解除绑定（显示“未绑定”即禁用）。冲突会标红提示，换一组按键后点“应用热键”生效。测距取点默认 Ctrl+Alt+Shift+M、取色默认 Ctrl+Alt+Shift+C。
                 </Paragraph>
+
+                <Paragraph Style="{StaticResource H2}">二·补充、截图 / 录屏 / 画布 / 贴图 / 图片编辑</Paragraph>
+                <Paragraph Margin="0,0,0,4">以下五个工具与 SnowAir 的交互方式一致，热键默认如下（均可在“热键设置”页自定义或清除）：</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>Ctrl+Alt+Shift+A</Bold> — <Bold>截图</Bold>：主窗口自动隐藏，拖拽框选区域（双击选全屏，Esc 取消），进入标注窗口；可画矩形 / 椭圆 / 箭头 / 画笔 / 文字 / 马赛克，支持撤销、旋转 90°、裁剪。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>Ctrl+Alt+Shift+V</Bold> — <Bold>屏幕录制</Bold>：框选区域后开始录制（默认 10fps），屏幕右上角出现浮条显示时长；再按一次热键或点浮条“停止”，即编码为 GIF 保存到数据目录 Recordings 文件夹并自动定位。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>Ctrl+Alt+Shift+D</Bold> — <Bold>演示画布</Bold>：全屏透明标注层，可用画笔 / 荧光笔 / 激光笔 / 橡皮在屏幕上圈画讲解；顶部工具条可拖动、清屏，Esc 退出。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>Ctrl+Alt+Shift+P</Bold> — <Bold>贴图 / 贴屏</Bold>：把剪贴板中的图片或文本钉在屏幕上，置顶显示；可拖动、滚轮缩放，右键菜单支持复制 / 取消置顶 / 调透明度 / 缩放 / 关闭，双击或 Esc 关闭。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>Ctrl+Alt+Shift+E</Bold> — <Bold>图片编辑</Bold>：从文件或剪贴板载入图片，复用截图标注窗口进行标注、裁剪、旋转，再保存为 PNG / JPG / BMP 或复制到剪贴板。</Paragraph>
+                <Paragraph Foreground="#FF666666" Margin="0,4,0,0">截图 / 图片编辑窗口内的快捷按键默认为：<Bold>Ctrl+S</Bold> 保存、<Bold>Enter</Bold> 复制、<Bold>Esc</Bold> 退出；演示画布内 <Bold>Esc</Bold> 退出。这些“工具内按键”同样可在“热键设置”页的“工具内按键”分组中修改或清除（可只按单键）。所有工具也可从菜单“工具”或托盘右键菜单打开。</Paragraph>
+
+                <Paragraph Style="{StaticResource H2}">二·再补、HTTP 文件服务器（菜单“工具 → HTTP 文件服务器”）</Paragraph>
+                <Paragraph Margin="0,0,0,4">把任意文件夹临时变成一个小型网站，供本机或同一局域网设备用浏览器<Bold>下载 / 上传文件</Bold>。默认热键 <Bold>Ctrl+Alt+Shift+H</Bold>（可在“热键设置”页修改或清除）。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>服务目录</Bold>：点“浏览…”选择要共享的文件夹，或点“默认”使用数据目录下的 Share 文件夹；该目录映射为网站根路径 <Run FontFamily="Consolas">/</Run>。<Bold>端口</Bold>默认 8080，可改（1-65535）。<Bold>绑定</Bold>选“localhost”仅本机可访问；选“+”允许局域网设备访问。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>局域网其它主机访问不了？</Bold> 绑定“+”后请依次点窗口里的<Bold>① 授权 URL 端口</Bold>、<Bold>② 放行防火墙</Bold>两个按钮（均会弹管理员授权），然后<Bold>重启服务</Bold>，让其它设备用地址列表中的 <Run FontFamily="Consolas">192.168.x.x</Run> 地址访问。等价的手动命令：<Run FontFamily="Consolas">netsh http add urlacl url=http://+:端口/ user=Everyone</Run> 与 <Run FontFamily="Consolas">netsh advfirewall firewall add rule name=QMScriptHTTP端口 dir=in action=allow protocol=TCP localport=端口</Run>。若仍不通，检查两台机器是否在同一网段、对方防火墙/杀软是否拦截。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>密码验证</Bold>：勾选“启用密码验证”并在右侧填入密码后，浏览器与命令行访问都需输入该密码（Basic Auth，<Bold>用户名任意</Bold>，密码必填）；不勾选则无鉴权。命令行带密码示例：<Run FontFamily="Consolas">curl -u 任意用户名:密码 http://地址/文件名</Run>。浏览器首次访问会弹出登录框，输一次后通常会被记住。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>使用</Bold>：点“启动服务”后，窗口列出可访问地址（本机 <Run FontFamily="Consolas">http://localhost:端口/</Run> 及局域网 IP），点“复制地址”发给别人、点“浏览器打开”本机预览。在浏览器里点文件名下载、点文件夹进入；在页面上方可<Bold>多选上传</Bold>。命令行可用 <Run FontFamily="Consolas">curl -O http://地址/文件名</Run> 下载、<Run FontFamily="Consolas">curl -T 本地文件 http://地址/</Run> 上传。窗口实时显示每次访问的方法、路径、状态与说明。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>上传 / 下载方式</Bold>：网页表单多选上传（multipart）、PUT 或原始 POST 直接写文件、DELETE 删除文件（仅空目录可删，根目录不可删）；下载支持 Range 断点续传。已做<Bold>目录穿越防护</Bold>，请求无法越出共享目录。</Paragraph>
+                <Paragraph Foreground="#FFC00000" Margin="0,4,0,0"><Bold>安全提示</Bold>：Basic Auth 密码以 Base64 传输（非加密），仅适合本机 / 局域网可信环境临时传文件，请勿在公网使用；绑定到“+”且未启用密码时局域网任何人可访问，建议开启密码验证。用完点“停止服务”或关闭窗口即自动停止，关闭主窗口（退出程序）也会一并停止。</Paragraph>
 
                 <Paragraph Style="{StaticResource H2}">三、脚本列表与管理</Paragraph>
                 <Paragraph Margin="0,0,0,4"><Bold>新建 / 删除 / 重命名 / 保存</Bold>：左侧列表上方的四个按钮。脚本自动保存到数据目录，绿色版为程序目录 Data 文件夹。</Paragraph>
@@ -245,11 +263,12 @@
                 <Paragraph Style="{StaticResource H3}">颜色拾取工具（菜单“工具 → 颜色拾取”）</Paragraph>
                 <Paragraph Margin="0,0,0,4">默认勾选“实时跟随鼠标”：预览窗随光标移动实时显示 9×9 像素放大图和 HEX / RGB / 十进制 RRGGBB / BGR(COLORREF) 四种数值；鼠标移到取色窗口上方时会锁定当前颜色，方便复制。按全局热键 <Bold>Ctrl+Alt+Shift+C</Bold> 或点“重新取色”会隐藏窗口 0.7 秒后重新取样；点“复制 HEX”或“复制 RGB”复制颜色值，点“插入取色命令”可直接在当前脚本插入“取色”命令，把颜色存入变量供判断使用。</Paragraph>
 
-                <Paragraph Style="{StaticResource H3}">随机密码生成（菜单“工具 → 随机密码生成”）</Paragraph>
-                <Paragraph Margin="0,0,0,4">设置长度（4-128）和批量个数（1-1000）并勾选数字、大写字母、小写字母、特殊字符或自定义字符，可排除易混淆字符（0 O 1 l I），并可要求每种选中的字符类型至少出现 1 个。点“生成密码”使用系统密码学安全随机数批量生成并自动洗牌，结果逐行显示；点“复制结果”把全部密码写入剪贴板。窗口打开时会自动生成一次。</Paragraph>
+                <Paragraph Style="{StaticResource H3}">随机密码 / 日期时间生成（菜单“工具 → 随机密码生成”）</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>随机密码</Bold>页：设置长度（4-128）和批量个数（1-1000）并勾选数字、大写字母、小写字母、特殊字符或自定义字符，可排除易混淆字符（0 O 1 l I），并可要求每种选中的字符类型至少出现 1 个。勾选“指定字符个数”后，可让每个密码<Bold>恰好包含</Bold>指定数量的目标字符；目标可在下拉框选择<Bold>特殊字符 / 自定义字符 / 特殊+自定义混合</Bold>三种（混合时两类字符合计为指定数量，无需两类都勾），数量超过长度时自动收敛。上次输入的<Bold>自定义字符会自动记住</Bold>，下次打开窗口时回填。点“生成密码”使用系统密码学安全随机数批量生成并自动洗牌，结果逐行显示。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>随机日期时间</Bold>页：指定起止日期、输出格式（内置 yyyy-MM-dd、yyyyMMdd、yyyy-MM-dd HH:mm:ss 等常用预设，也可自定义）与批量个数；勾选“包含随机时分秒”则连时间一起随机，关闭则只生成日期；可取消“允许重复”以尽量生成不重复的日期时间。点“生成日期时间”批量生成。底部“复制当前结果”按所在页复制密码或日期时间到剪贴板。窗口打开时会自动生成一次密码。</Paragraph>
 
                 <Paragraph Style="{StaticResource H3}">生成密码（脚本命令）</Paragraph>
-                <Paragraph Margin="0,0,0,4">命令类型“生成密码”用密码学安全随机数批量生成密码，结果以 JSON 列表存入变量。属性：<Bold>CharKinds</Bold> 可勾选 Digits 数字、Upper 大写字母、Lower 小写字母、Special 特殊字符、Custom 自定义字符；<Bold>CustomChars</Bold> 是自定义字符内容（首尾空格保留，重复字符自动去重）；<Bold>Length</Bold> 为每个密码长度（4-128，默认 16）；<Bold>Count</Bold> 为生成个数（1-1000，默认 1）；<Bold>ExcludeAmbiguous</Bold> 排除易混淆字符 0 O 1 l I 和竖线；<Bold>EnsureEachType</Bold> 要求每种选中类型至少出现 1 个（类型多于长度时自动加长）；<Bold>OutputVar</Bold> 为结果变量名，如 passwords。之后用“提取元素”命令或 <InlineUIContainer><TextBlock Text="{}{}{}{passwords[0]}" FontFamily="Consolas" Background="#FFF2F2F2"/></InlineUIContainer> 取第 1 个密码。示例脚本：示例_生成随机密码.json。</Paragraph>
+                <Paragraph Margin="0,0,0,4">命令类型“生成密码”用密码学安全随机数批量生成密码，结果以 JSON 列表存入变量。属性：<Bold>CharKinds</Bold> 可勾选 Digits 数字、Upper 大写字母、Lower 小写字母、Special 特殊字符、Custom 自定义字符；<Bold>CustomChars</Bold> 是自定义字符内容（首尾空格保留，重复字符自动去重）；<Bold>Length</Bold> 为每个密码长度（4-128，默认 16）；<Bold>Count</Bold> 为生成个数（1-1000，默认 1）；<Bold>ExcludeAmbiguous</Bold> 排除易混淆字符 0 O 1 l I 和竖线；<Bold>EnsureEachType</Bold> 要求每种选中类型至少出现 1 个（类型多于长度时自动加长）；<Bold>SpecialCount</Bold> 指定每个密码中恰好包含的目标字符个数（0 不指定，超出长度自动收敛）；<Bold>CountTarget</Bold> 指定目标池：Special 内置特殊字符（默认）/ Custom 自定义字符 / Mixed 特殊+自定义混合；<Bold>OutputVar</Bold> 为结果变量名，如 passwords。之后用“提取元素”命令或 <InlineUIContainer><TextBlock Text="{}{}{}{passwords[0]}" FontFamily="Consolas" Background="#FFF2F2F2"/></InlineUIContainer> 取第 1 个密码。示例脚本：示例_生成随机密码.json。</Paragraph>
 
                 <Paragraph Style="{StaticResource H3}">常用文本片段（菜单“工具 → 常用文本片段管理”）</Paragraph>
                 <Paragraph Margin="0,0,0,4">工具栏“片段管理”、菜单“工具 → 常用文本片段管理”，或选中片段命令后属性面板下方的“管理”按钮，均可打开管理窗口，按分类新建、重命名、删除片段。脚本命令“常用文本片段”用 <Bold>SnippetId</Bold> / <Bold>SnippetName</Bold> 查找片段，优先按 ID、再按名称；命中后输出片段库中的最新内容，未命中时输出 <Bold>FallbackText</Bold> 脚本内快照。<Bold>Category</Bold> 是分类快照，<Bold>Method</Bold> 选择 Unicode / ScanCode / Clipboard 输出方式，<Bold>TrimVariables</Bold> 控制是否展开双大括号变量写法。选中命令后在右侧片段下拉框选择即可自动填入 ID、名称、分类和内容快照；旁边的“刷新”按钮可重新读取片段库。示例脚本：示例_常用文本片段.json。</Paragraph>
@@ -290,6 +309,8 @@
                 <Paragraph Margin="0,0,0,4"><Bold>读取文本</Bold> — <Bold>FilePath</Bold>：文本文件完整路径（支持变量）；<LineBreak/><Bold>OutputVar</Bold>：结果列表变量名；<LineBreak/><Bold>MaxLines</Bold>：最多行数（0 全部）；<Bold>SkipEmptyLines</Bold>/<LineBreak/><Bold>TrimLines</Bold>：跳过空行、去首尾空白。读取后用 <InlineUIContainer><TextBlock Text="{}{}{}{变量名[行号-1]}}" FontFamily="Consolas" Background="#FFF2F2F2"/></InlineUIContainer> 取某一行。</Paragraph>
                 <Paragraph Margin="0,0,0,4"><Bold>读取CSV</Bold> — <Bold>FilePath</Bold>：CSV 文件路径；<LineBreak/><Bold>OutputVar</Bold>：结果变量名；<LineBreak/><Bold>Delimiter</Bold>：字段分隔符（默认逗号）；<LineBreak/><Bold>OutputKind</Bold>：Array2D 二维数组（用 <InlineUIContainer><TextBlock Text="{}{}{}{rows[行][列]}}" FontFamily="Consolas" Background="#FFF2F2F2"/></InlineUIContainer>）或 ListOfDict 字典列表（用 <InlineUIContainer><TextBlock Text="{}{}{}{rows[0].列名}}" FontFamily="Consolas" Background="#FFF2F2F2"/></InlineUIContainer>）；<LineBreak/><Bold>HasHeader</Bold>：首行是否为表头；<LineBreak/><Bold>MaxRows</Bold>：最多数据行（0 全部）。支持引号包裹字段与双引号转义。</Paragraph>
                 <Paragraph Margin="0,0,0,4"><Bold>提取元素</Bold> — <Bold>SourceVar</Bold>：来源结构化变量名；<LineBreak/><Bold>Path</Bold>：路径（如 0、1,2、name、[0].name，留空取整条）；<LineBreak/><Bold>OutputVar</Bold>：结果变量名；<LineBreak/><Bold>DefaultValue</Bold>：找不到时的默认值；<LineBreak/><Bold>NormalizeNumber</Bold>：是否把 1.0 规范化为 1。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>取长度</Bold>（新增）— 取列表/数组/字典的元素个数并存入变量，用于循环次数。<Bold>SourceVar</Bold>：来源结构化变量名；<Bold>Path</Bold>：可选嵌套路径（如 rows[0].items，留空取根）；<Bold>OutputVar</Bold>：结果变量名（如 n）；<Bold>DefaultValue</Bold>：数据无效时的默认值（默认 0）。数组取长度、字典取键数、标量取 1。</Paragraph>
+                <Paragraph Margin="0,0,0,4"><Bold>遍历元素</Bold>：先用“取长度”把个数存进变量 n，再加一个“循环”命令、循环次数填 <InlineUIContainer><TextBlock Text="{}{}{}{n}" FontFamily="Consolas" Background="#FFF2F2F2"/></InlineUIContainer>（CountExpression），循环体内用“提取元素”命令、Path 填 <InlineUIContainer><TextBlock Text="[{{i}}]" FontFamily="Consolas" Background="#FFF2F2F2"/></InlineUIContainer>（i 为循环索引变量，从 0 开始）逐个取出元素即可；二维数组/字典可用 <InlineUIContainer><TextBlock Text="[{{i}}].列名" FontFamily="Consolas" Background="#FFF2F2F2"/></InlineUIContainer> 等路径。这样即可对列表、数组、字典做完整的遍历处理。</Paragraph>
 
                 <Paragraph Style="{StaticResource H3}">大小写转换</Paragraph>
                 <Paragraph Margin="0,0,0,4"><Bold>大小写转换</Bold> — 把文本转为大写 / 小写 / 首字母大写（Title）。<Bold>Mode</Bold>：Upper / Lower / Title；<LineBreak/><Bold>Source</Bold>：Clipboard 读取剪贴板（配合前面的“组合键 Ctrl+A、Ctrl+C”即可转换目标程序中选中的文字）、Variable 读取变量、Literal 使用字面文本；<LineBreak/><Bold>PasteBack</Bold>：Source=Clipboard 时转换后自动按 Ctrl+V 粘贴回目标程序（替换选中文字）；<LineBreak/><Bold>KeepClipboard</Bold>：是否保留剪贴板原文；<LineBreak/><Bold>OutputVar</Bold>：转换结果存入的变量名。</Paragraph>

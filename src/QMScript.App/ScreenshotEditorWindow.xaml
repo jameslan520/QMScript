@@ -1,0 +1,66 @@
+<Window x:Class="QMScript.App.ScreenshotEditorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="截图标注" WindowStyle="None" AllowsTransparency="True"
+        Background="#FF1E1E1E" ShowInTaskbar="False" ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen" MinWidth="360" MinHeight="200">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- 顶部工具栏 -->
+        <Border Grid.Row="0" Background="#FF252526" Padding="8,6">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="标注：" Foreground="#FFCCCCCC" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <ToggleButton x:Name="ToolSelect" Content="选择" IsChecked="True" Margin="0,0,4,0" Padding="8,3" Click="ToolButton_Click" Tag="select"/>
+                <ToggleButton x:Name="ToolRect" Content="矩形" Margin="0,0,4,0" Padding="8,3" Click="ToolButton_Click" Tag="rect"/>
+                <ToggleButton x:Name="ToolEllipse" Content="椭圆" Margin="0,0,4,0" Padding="8,3" Click="ToolButton_Click" Tag="ellipse"/>
+                <ToggleButton x:Name="ToolArrow" Content="箭头" Margin="0,0,4,0" Padding="8,3" Click="ToolButton_Click" Tag="arrow"/>
+                <ToggleButton x:Name="ToolPen" Content="画笔" Margin="0,0,4,0" Padding="8,3" Click="ToolButton_Click" Tag="pen"/>
+                <ToggleButton x:Name="ToolText" Content="文字" Margin="0,0,4,0" Padding="8,3" Click="ToolButton_Click" Tag="text"/>
+                <ToggleButton x:Name="ToolMosaic" Content="马赛克" Margin="0,0,4,0" Padding="8,3" Click="ToolButton_Click" Tag="mosaic"/>
+                <TextBlock Text="颜色：" Foreground="#FFCCCCCC" VerticalAlignment="Center" Margin="12,0,6,0"/>
+                <ComboBox x:Name="ColorCombo" Width="86" SelectedIndex="0">
+                    <ComboBoxItem Content="红" Tag="#FFFF0000"/>
+                    <ComboBoxItem Content="黄" Tag="#FFFFFF00"/>
+                    <ComboBoxItem Content="绿" Tag="#FF00FF00"/>
+                    <ComboBoxItem Content="蓝" Tag="#FF0078D7"/>
+                    <ComboBoxItem Content="白" Tag="#FFFFFFFF"/>
+                    <ComboBoxItem Content="黑" Tag="#FF000000"/>
+                </ComboBox>
+                <TextBlock Text="粗细：" Foreground="#FFCCCCCC" VerticalAlignment="Center" Margin="12,0,6,0"/>
+                <ComboBox x:Name="WidthCombo" Width="60" SelectedIndex="1">
+                    <ComboBoxItem Content="2" Tag="2"/>
+                    <ComboBoxItem Content="3" Tag="3"/>
+                    <ComboBoxItem Content="5" Tag="5"/>
+                    <ComboBoxItem Content="8" Tag="8"/>
+                </ComboBox>
+                <Button Content="撤销" Margin="12,0,0,0" Padding="8,3" Click="UndoButton_Click"/>
+                <Button Content="清空" Margin="4,0,0,0" Padding="8,3" Click="ClearButton_Click"/>
+                <Button Content="↻ 旋转90°" Margin="4,0,0,0" Padding="8,3" Click="RotateButton_Click"/>
+                <Button Content="裁剪" Margin="4,0,0,0" Padding="8,3" Click="CropButton_Click"/>
+            </StackPanel>
+        </Border>
+
+        <!-- 画布：底图（标注直接绘制到位图，实时刷新） -->
+        <ScrollViewer Grid.Row="1" x:Name="CanvasScroll" HorizontalScrollBarVisibility="Auto"
+                      VerticalScrollBarVisibility="Auto" Background="#FF2B2B2B">
+            <Image x:Name="BaseImage" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   MouseDown="Canvas_MouseDown" MouseMove="Canvas_MouseMove" MouseUp="Canvas_MouseUp"
+                   Cursor="Cross"/>
+        </ScrollViewer>
+
+        <!-- 底部操作栏 -->
+        <Border Grid.Row="2" Background="#FF252526" Padding="8,6">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                <TextBlock x:Name="HintText" Foreground="#FFAAAAAA" VerticalAlignment="Center" Margin="0,0,16,0" FontSize="12"/>
+                <Button Content="保存 (Ctrl+S)" Width="110" Margin="0,0,8,0" Padding="8,4" Click="SaveButton_Click"/>
+                <Button Content="复制 (Enter)" Width="110" Margin="0,0,8,0" Padding="8,4" Click="CopyButton_Click"/>
+                <Button Content="退出 (Esc)" Width="90" Padding="8,4" Click="ExitButton_Click"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>
