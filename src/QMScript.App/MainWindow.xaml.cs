@@ -618,6 +618,12 @@ public partial class MainWindow : Window, IRunProgress
                         _statusWindow?.Update(name, executed, round, total);
                         if (_tray != null) _tray.Text = $"键鼠精灵 运行中：{name} · 第 {Math.Max(1, round)}/{total} 轮";
                     }),
+                    (title, prompt, def) => Dispatcher.Invoke(() =>
+                    {
+                        var dlg = new ScriptInputWindow(title, prompt, def) { Owner = this };
+                        dlg.ShowDialog();
+                        return dlg.ResultValue;
+                    }),
                     _runCts.Token).ConfigureAwait(true);
                 SetStatus(anyFailure
                     ? $"全部 {_runTotal} 个脚本运行结束（部分脚本报告失败）。"
@@ -635,7 +641,7 @@ public partial class MainWindow : Window, IRunProgress
                     _runIndex++;
                     SetRunBadge(true, $"运行中 {_runIndex}/{_runTotal}");
                     SetStatus($"正在运行：{document.Name}（{_runIndex}/{_runTotal}）");
-                    var engine = new ScriptEngine(injector, probe, logger, this, focusLocator: _focusLocator, windowManager: _windowManager, colorProbe: _colorProbe, textSnippetProvider: _snippetProvider, gridCellLocator: _gridCellLocator);
+                    var engine = new ScriptEngine(injector, probe, logger, this, focusLocator: _focusLocator, windowManager: _windowManager, colorProbe: _colorProbe, textSnippetProvider: _snippetProvider, gridCellLocator: _gridCellLocator, userInput: new AppUserInput(this));
                     var result = await engine.RunAsync(document, _runCts.Token).ConfigureAwait(true);
                     SetStatus($"脚本 {document.Name} 结束：{result.Message}；执行 {result.Executed} 步，用时 {result.ElapsedMs} ms。");
                 }
@@ -1069,6 +1075,7 @@ public partial class MainWindow : Window, IRunProgress
             GetColorCommand g => $"取色 {(g.UseCursor ? "当前光标" : $"({g.X},{g.Y})")} [{g.Format}] → {g.OutputVar}",
             PasswordCommand p => $"密码 ×{p.Count} 长度{p.Length} [{p.CharKinds}] → {p.OutputVar}",
             TextSnippetCommand s => $"片段 {s.Category}/{s.SnippetName} [{s.Method}]",
+            InputCommand input => $"输入→{input.OutputVar} 提示\"{input.Prompt}\" 默认\"{input.DefaultValue}\"",
             StopCommand => "停止",
             _ => command.GetType().Name
         };
@@ -1128,7 +1135,8 @@ public partial class MainWindow : Window, IRunProgress
         24 => new PasswordCommand(),
         25 => new TextSnippetCommand(),
         26 => new GridCellClickCommand(),
-        27 => new StopCommand(),
+        27 => new InputCommand(),
+        28 => new StopCommand(),
         _ => new StopCommand()
     };
 

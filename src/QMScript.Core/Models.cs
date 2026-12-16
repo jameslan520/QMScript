@@ -114,6 +114,7 @@ public sealed class KeyNameConverter : StringConverter
 [JsonDerivedType(typeof(GetColorCommand), "getcolor")]
 [JsonDerivedType(typeof(PasswordCommand), "password")]
 [JsonDerivedType(typeof(TextSnippetCommand), "textsnippet")]
+[JsonDerivedType(typeof(InputCommand), "input")]
 [JsonDerivedType(typeof(StopCommand), "stop")]
 public abstract class ScriptCommand
 {
@@ -641,6 +642,35 @@ public sealed class TextSnippetCommand : ScriptCommand
 
     [Description("是否展开片段内容中的 {{变量}} 并清理变量值尾部空白，默认 True。")]
     public bool TrimVariables { get; set; } = true;
+}
+
+/// <summary>运行时弹窗提示用户输入内容，把输入以文本存入变量，供后续命令（如循环次数表达式）使用。</summary>
+public sealed class InputCommand : ScriptCommand
+{
+    [Description("弹窗标题。")]
+    public string Title { get; set; } = "脚本输入";
+
+    [Description("提示文本，支持 {{变量}} 展开，例如：请输入循环次数（1-100），当前值 {{n}}。")]
+    public string Prompt { get; set; } = "请输入：";
+
+    [Description("输入框中的默认值，支持 {{变量}} 展开；用户直接回车即采用默认值。")]
+    public string DefaultValue { get; set; } = "";
+
+    [Description("结果变量名，输入内容以文本存入，可用 {{变量名}} 引用或作为循环次数表达式 {{变量名}}。")]
+    public string OutputVar { get; set; } = "input";
+
+    [Description("是否去除输入内容首尾空白，默认 True。")]
+    public bool TrimValue { get; set; } = true;
+
+    [Description("用户取消弹窗时：UseDefault=写入默认值继续运行；StopScript=停止整个脚本。默认 UseDefault。")]
+    public InputCancelBehavior OnCancel { get; set; } = InputCancelBehavior.UseDefault;
+}
+
+/// <summary>输入命令在用户取消时的行为。</summary>
+public enum InputCancelBehavior
+{
+    UseDefault,
+    StopScript
 }
 
 public sealed class StopCommand : ScriptCommand { }

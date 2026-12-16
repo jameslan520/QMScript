@@ -69,6 +69,15 @@ public interface ITextSnippetProvider
     string? Resolve(string id, string name);
 }
 
+/// <summary>
+/// 运行时交互式输入：由宿主（主进程 UI 或子进程 IPC）弹出输入框。
+/// 返回 null 表示用户取消；非 null 为用户输入的文本。
+/// </summary>
+public interface IUserInput
+{
+    string? Prompt(string title, string message, string defaultValue);
+}
+
 public interface IRunLogger
 {
     void Log(string message);
@@ -98,6 +107,7 @@ public sealed class ScriptEngine
     private readonly IColorProbe? _colorProbe;
     private readonly IGridCellLocator? _gridCellLocator;
     private readonly ITextSnippetProvider? _textSnippetProvider;
+    private readonly IUserInput? _userInput;
     private readonly Dictionary<string, string> _variables = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<ScriptLanguage, IScriptBlockRunner> _runners;
     private int _executed;
@@ -109,7 +119,7 @@ public sealed class ScriptEngine
         IRunProgress? progress = null, IEnumerable<IScriptBlockRunner>? runners = null,
         IFocusLocator? focusLocator = null, IWindowManager? windowManager = null,
         IColorProbe? colorProbe = null, ITextSnippetProvider? textSnippetProvider = null,
-        IGridCellLocator? gridCellLocator = null)
+        IGridCellLocator? gridCellLocator = null, IUserInput? userInput = null)
     {
         _injector = injector;
         _probe = probe;
@@ -120,6 +130,7 @@ public sealed class ScriptEngine
         _colorProbe = colorProbe;
         _gridCellLocator = gridCellLocator;
         _textSnippetProvider = textSnippetProvider;
+        _userInput = userInput;
         _runners = (runners ?? new IScriptBlockRunner[]
         {
             new JavaScriptScriptRunner(),
@@ -221,6 +232,9 @@ public sealed class ScriptEngine
                 break;
             case TextSnippetCommand snippet:
                 ExecuteTextSnippet(snippet);
+                break;
+            case InputCommand input:
+                if (ExecuteInput(input)) return FlowSignal.Stop();
                 break;
             case MouseCommand mouse:
                 await ExecuteMouseAsync(mouse, ct).ConfigureAwait(false);
@@ -614,6 +628,40 @@ public sealed class ScriptEngine
         string text = StringEvaluator.Concat(content, GetVar, command.TrimVariables);
         _injector.TypeText(text, command.Method);
         _logger.Log($"文本片段 [{command.Category}/{command.SnippetName}] 已输出（{(fromLibrary ? "片段库" : "脚本快照")}，{command.Method}）：\"{Truncate(text)}\"");
+    }
+
+    /// <summary>弹出输入提示，把结果写入变量。返回 true 表示用户取消且要求停止脚本。</summary>
+    private bool ExecuteInput(InputCommand command)
+    {
+        string title = StringEvaluator.Concat(command.Title ?? "", GetVar, false);
+        string prompt = StringEvaluator.Concat(command.Prompt ?? "", GetVar, false);
+        string defaultValue = StringEvaluator.Concat(command.DefaultValue ?? "", GetVar, false);
+
+        string? value;
+        try
+        {
+            value = _userInput?.Prompt(title, prompt, defaultValue);
+        }
+        catch (Exception ex)
+        {
+            value = null;
+            _logger.Log($"输入弹窗异常：{ex.Message}");
+        }
+
+        if (value == null)
+        {
+            // 用户取消（或宿主不支持输入）：按 OnCancel 决定写入默认值还是停止脚本
+            _logger.Log($"输入已取消：{prompt}");
+            if (command.OnCancel == InputCancelBehavior.StopScript) return true;
+            _variables[command.OutputVar] = defaultValue;
+            _logger.Log($"输入 {command.OutputVar} 采用默认值 \"{defaultValue}\"");
+            return false;
+        }
+
+        if (command.TrimValue) value = value.Trim();
+        _variables[command.OutputVar] = value;
+        _logger.Log($"输入 {command.OutputVar} = \"{value}\"");
+        return false;
     }
 
     private void ExecuteGeneratePassword(PasswordCommand command)

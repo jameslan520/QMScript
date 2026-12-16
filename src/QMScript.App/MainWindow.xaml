@@ -179,6 +179,7 @@
                     <ComboBoxItem Content="生成密码"/>
                     <ComboBoxItem Content="常用文本片段"/>
                     <ComboBoxItem Content="表格焦点点击"/>
+                    <ComboBoxItem Content="输入弹窗"/>
                     <ComboBoxItem Content="停止"/>
                 </ComboBox>
                 <Button x:Name="AddCommandButton" Content="添加命令" Click="AddCommandButton_Click"/>

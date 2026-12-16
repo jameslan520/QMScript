@@ -87,6 +87,31 @@ public sealed class AppInputInjector : IInputInjector
     public void MouseButtonUp(string button) => _inner.MouseButtonUp(button);
 }
 
+/// <summary>主进程侧的输入实现：在 UI 线程弹出 ScriptInputWindow。</summary>
+public sealed class AppUserInput : IUserInput
+{
+    private readonly Window _window;
+
+    public AppUserInput(Window window) => _window = window;
+
+    public string? Prompt(string title, string message, string defaultValue)
+    {
+        string? result = null;
+        void Show()
+        {
+            var dlg = new ScriptInputWindow(title, message, defaultValue)
+            {
+                Owner = _window
+            };
+            dlg.ShowDialog();
+            result = dlg.ResultValue;
+        }
+        if (_window.Dispatcher.CheckAccess()) Show();
+        else _window.Dispatcher.Invoke(Show);
+        return result;
+    }
+}
+
 public sealed class TextLogger : IRunLogger
 {
     private readonly Action<string> _write;

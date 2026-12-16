@@ -42,6 +42,11 @@ public sealed class RunnerEvent
     // result 用
     public bool Success { get; set; }
     public long ElapsedMs { get; set; }
+
+    // inputRequest 用：子进程请求主进程弹窗收集输入
+    public string InputTitle { get; set; } = "";
+    public string InputPrompt { get; set; } = "";
+    public string InputDefault { get; set; } = "";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
@@ -49,7 +54,15 @@ public enum RunnerEventKind
 {
     Log,
     Progress,
-    Result
+    Result,
+    InputRequest
+}
+
+/// <summary>主进程 → 子进程的输入响应，写入子进程 stdin（单行 JSON）。</summary>
+public sealed class InputResponse
+{
+    public bool Canceled { get; set; }
+    public string Value { get; set; } = "";
 }
 
 public static class ScriptRunnerProtocol
@@ -73,6 +86,15 @@ public static class ScriptRunnerProtocol
     public static RunnerEvent? DeserializeEvent(string json)
     {
         try { return JsonSerializer.Deserialize<RunnerEvent>(json, Options); }
+        catch { return null; }
+    }
+
+    public static string SerializeInputResponse(InputResponse response) =>
+        JsonSerializer.Serialize(response, Options);
+
+    public static InputResponse? DeserializeInputResponse(string json)
+    {
+        try { return JsonSerializer.Deserialize<InputResponse>(json, Options); }
         catch { return null; }
     }
 }

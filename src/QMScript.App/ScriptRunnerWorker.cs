@@ -27,7 +27,8 @@ public static class ScriptRunnerWorker
         ScriptRunnerRequest? request;
         try
         {
-            string input = reader.ReadToEnd();
+            // 请求为单行 JSON；stdin 保持打开，后续输入响应也走这里按行读取。
+            string input = reader.ReadLine() ?? "";
             request = ScriptRunnerProtocol.DeserializeRequest(input);
         }
         catch (Exception ex)
@@ -49,6 +50,7 @@ public static class ScriptRunnerWorker
             var logger = new WorkerLogger(writer);
             var progress = new WorkerProgress(writer);
             var snippets = new WorkerSnippetProvider(request.Snippets);
+            var userInput = new WorkerUserInput(reader, writer);
 
             foreach (var docJson in request.Documents)
             {
@@ -65,7 +67,8 @@ public static class ScriptRunnerWorker
                     windowManager: new WindowManager(),
                     colorProbe: new ScreenColorProbe(),
                     gridCellLocator: new GridCellLocator(),
-                    textSnippetProvider: snippets);
+                    textSnippetProvider: snippets,
+                    userInput: userInput);
 
                 var result = engine.RunAsync(document, CancellationToken.None).GetAwaiter().GetResult();
 
@@ -200,5 +203,45 @@ internal sealed class WorkerSnippetProvider : ITextSnippetProvider
             if (byName != null) return byName.Content ?? "";
         }
         return null;
+    }
+}
+
+/// <summary>
+/// 子进程侧的输入实现：向 stdout 发 InputRequest 事件请求主进程弹窗，
+/// 然后阻塞读取 stdin 上的 InputResponse（单行 JSON）。
+/// </summary>
+internal sealed class WorkerUserInput : IUserInput
+{
+    private readonly TextReader _reader;
+    private readonly TextWriter _writer;
+
+    public WorkerUserInput(TextReader reader, TextWriter writer)
+    {
+        _reader = reader;
+        _writer = writer;
+    }
+
+    public string? Prompt(string title, string message, string defaultValue)
+    {
+        try
+        {
+            _writer.WriteLine(ScriptRunnerProtocol.SerializeEvent(new RunnerEvent
+            {
+                Kind = RunnerEventKind.InputRequest,
+                InputTitle = title ?? "",
+                InputPrompt = message ?? "",
+                InputDefault = defaultValue ?? ""
+            }));
+
+            string? line = _reader.ReadLine();
+            if (string.IsNullOrWhiteSpace(line)) return null;
+            var response = ScriptRunnerProtocol.DeserializeInputResponse(line);
+            if (response == null || response.Canceled) return null;
+            return response.Value ?? "";
+        }
+        catch
+        {
+            return null;
+        }
     }
 }

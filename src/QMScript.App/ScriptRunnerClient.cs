@@ -28,6 +28,7 @@ public sealed class ScriptRunnerClient
         string targetTitle,
         Action<string> onLog,
         Action<string, int, int, int> onProgress,
+        Func<string, string, string, string?>? onInput,
         CancellationToken ct)
     {
         if (string.IsNullOrEmpty(_exePath) || !File.Exists(_exePath))
@@ -69,9 +70,10 @@ public sealed class ScriptRunnerClient
             if (!process.Start())
                 throw new InvalidOperationException("无法启动脚本执行进程。");
 
-            // 写请求（脚本 JSON 通常不大，同步写完即关闭 stdin，触发子进程 ReadToEnd）
-            await process.StandardInput.WriteAsync(json).ConfigureAwait(false);
-            process.StandardInput.Close();
+            // 写请求（单行 JSON + 换行）。stdin 保持打开，供子进程后续的“输入弹窗”往返使用。
+            await process.StandardInput.WriteLineAsync(json).ConfigureAwait(false);
+            await process.StandardInput.FlushAsync().ConfigureAwait(false);
+            // 注意：这里不能 Close stdin —— 子进程可能通过它回传“输入弹窗”响应。
 
             using var reg = ct.Register(() => TryKill(process));
             ct.ThrowIfCancellationRequested();
@@ -91,6 +93,21 @@ public sealed class ScriptRunnerClient
                     case RunnerEventKind.Progress:
                         onProgress(ev.ScriptName, ev.Executed, ev.Round, ev.TotalRounds);
                         break;
+                    case RunnerEventKind.InputRequest:
+                    {
+                        string? inputValue = null;
+                        try
+                        {
+                            inputValue = onInput?.Invoke(ev.InputTitle, ev.InputPrompt, ev.InputDefault);
+                        }
+                        catch { }
+                        bool canceled = inputValue == null;
+                        var response = new InputResponse { Canceled = canceled, Value = inputValue ?? "" };
+                        await process.StandardInput.WriteLineAsync(
+                            ScriptRunnerProtocol.SerializeInputResponse(response)).ConfigureAwait(false);
+                        await process.StandardInput.FlushAsync().ConfigureAwait(false);
+                        break;
+                    }
                     case RunnerEventKind.Result:
                         if (!ev.Success) anyFailure = true;
                         onLog($"脚本 {ev.ScriptName} 结束：{ev.Message}；执行 {ev.Executed} 步，用时 {ev.ElapsedMs} ms。");

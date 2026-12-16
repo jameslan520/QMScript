@@ -1,0 +1,52 @@
+{
+  "name": "示例_输入弹窗动态循环次数",
+  "isSelected": false,
+  "group": "示例",
+  "repeatCount": 1,
+  "commands": [
+    {
+      "type": "input",
+      "title": "循环次数",
+      "prompt": "请输入要循环的次数（建议 1-20）：",
+      "defaultValue": "3",
+      "outputVar": "times",
+      "trimValue": true,
+      "onCancel": "StopScript",
+      "id": "a1b2c3d4e5f640b1b2c3d4e5f640i001",
+      "enabled": true,
+      "label": "弹出输入框，把输入的次数存入变量 times",
+      "comment": "运行时弹窗；直接回车采用默认值 3；点取消则停止脚本"
+    },
+    {
+      "type": "loop",
+      "count": 100,
+      "countExpression": "{{times}}",
+      "indexVar": "i",
+      "waitMs": 0,
+      "body": [
+        {
+          "type": "text",
+          "value": "第 {{i}} 轮，共 {{times}} 轮\n",
+          "method": "Unicode",
+          "id": "a1b2c3d4e5f640b1b2c3d4e5f640i002",
+          "enabled": true,
+          "label": "每轮输出当前轮次",
+          "comment": "CountExpression 使用输入变量 times，循环开始即固定次数"
+        }
+      ],
+      "id": "a1b2c3d4e5f640b1b2c3d4e5f640i003",
+      "enabled": true,
+      "label": "按输入的次数循环（Count={{times}}）",
+      "comment": "Count=100 是表达式失效时的回退值"
+    },
+    {
+      "type": "text",
+      "value": "循环完成，本次共执行 {{times}} 轮。",
+      "method": "Unicode",
+      "id": "a1b2c3d4e5f640b1b2c3d4e5f640i004",
+      "enabled": true,
+      "label": "收尾说明",
+      "comment": ""
+    }
+  ]
+}

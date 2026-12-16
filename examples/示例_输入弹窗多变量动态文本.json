@@ -1,0 +1,56 @@
+{
+  "name": "示例_输入弹窗多变量动态文本",
+  "isSelected": false,
+  "group": "示例",
+  "repeatCount": 1,
+  "commands": [
+    {
+      "type": "input",
+      "title": "姓名",
+      "prompt": "请输入姓名（用于拼接动态文本）：",
+      "defaultValue": "张三",
+      "outputVar": "who",
+      "trimValue": true,
+      "onCancel": "UseDefault",
+      "id": "a1b2c3d4e5f640b1b2c3d4e5f640j001",
+      "enabled": true,
+      "label": "输入姓名 → 变量 who",
+      "comment": "演示 OnCancel=UseDefault：点取消则采用默认值“张三”继续运行"
+    },
+    {
+      "type": "input",
+      "title": "重复遍数",
+      "prompt": "请输入要重复输出的遍数：",
+      "defaultValue": "2",
+      "outputVar": "times",
+      "trimValue": true,
+      "onCancel": "UseDefault",
+      "id": "a1b2c3d4e5f640b1b2c3d4e5f640j002",
+      "enabled": true,
+      "label": "输入遍数 → 变量 times",
+      "comment": "两次输入都在脚本运行时依次弹窗"
+    },
+    {
+      "type": "loop",
+      "count": 10,
+      "countExpression": "{{times}}",
+      "indexVar": "i",
+      "waitMs": 0,
+      "body": [
+        {
+          "type": "text",
+          "value": "你好，{{who}}！这是第 {{i}} 遍。\n",
+          "method": "Unicode",
+          "id": "a1b2c3d4e5f640b1b2c3d4e5f640j003",
+          "enabled": true,
+          "label": "用输入值拼接动态文本并输出",
+          "comment": "{{who}}、{{times}} 都是运行时输入得到的变量"
+        }
+      ],
+      "id": "a1b2c3d4e5f640b1b2c3d4e5f640j004",
+      "enabled": true,
+      "label": "按输入的遍数循环输出",
+      "comment": ""
+    }
+  ]
+}
