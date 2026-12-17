@@ -62,6 +62,9 @@ public partial class MainWindow : Window, IRunProgress
     private const string FilterChecked = "已勾选";
     private const string FilterUnchecked = "未勾选";
     private readonly ObservableCollection<ScriptDocument> _scripts = new();
+    // 每个脚本上次成功写入磁盘的 JSON 快照：SaveScripts 仅在内容真正变化时才写盘（增量脏检查），
+    // 避免勾选/改组/编辑等高频自动保存反复重写全部文件、加速磁盘老化。
+    private readonly Dictionary<ScriptDocument, string> _lastSavedJson = new();
     private readonly ObservableCollection<object> _scriptRows = new();
     private readonly HashSet<string> _collapsedGroups = new(StringComparer.OrdinalIgnoreCase);
     // 命令树节点的展开状态（key = 命令 Id，If 分支用 "Id|Then"/"Id|Else"），RefreshTree 全量重建时保留
@@ -726,11 +729,15 @@ public partial class MainWindow : Window, IRunProgress
                 string json = File.ReadAllText(file);
                 var doc = ScriptSerializer.FromJson(json);
                 if (doc == null) continue;
+                // 记录来源文件：文件名与显示名解耦，改名/删除始终围绕该真实文件
+                doc.SourceFile = Path.GetFileName(file);
                 // 旧版内置示例没有 group 字段，首次加载时归入“示例”分组（用户调整过的不覆盖）
                 if (!json.Contains("\"group\"", StringComparison.OrdinalIgnoreCase) &&
                     Path.GetFileNameWithoutExtension(file).StartsWith("示例_", StringComparison.Ordinal))
                     doc.Group = ExampleGroup;
                 _scripts.Add(doc);
+                // 用“补 group 之后”的最终内容建立快照，避免启动时把历史文件重写一遍
+                _lastSavedJson[doc] = ScriptSerializer.ToJson(doc);
             }
             catch { }
         }
@@ -779,12 +786,15 @@ public partial class MainWindow : Window, IRunProgress
                 string json = File.ReadAllText(file);
                 var doc = ScriptSerializer.FromJson(json);
                 if (doc == null) continue;
+                // 记录来源文件：刷新载入的脚本同样按真实文件身份管理
+                doc.SourceFile = Path.GetFileName(file);
                 if (string.IsNullOrWhiteSpace(doc.Name)) doc.Name = Path.GetFileNameWithoutExtension(file);
                 if (known.Contains(doc.Name)) continue;
                 if (!json.Contains("\"group\"", StringComparison.OrdinalIgnoreCase) &&
                     Path.GetFileNameWithoutExtension(file).StartsWith("示例_", StringComparison.Ordinal))
                     doc.Group = ExampleGroup;
                 _scripts.Add(doc);
+                _lastSavedJson[doc] = ScriptSerializer.ToJson(doc);
                 known.Add(doc.Name);
                 added++;
             }
@@ -802,13 +812,46 @@ public partial class MainWindow : Window, IRunProgress
         RefreshScriptsFromDisk();
     }
 
+    private static string SafeScriptFileName(string name)
+    {
+        string safe = string.Join("_", name.Split(Path.GetInvalidFileNameChars()));
+        return (string.IsNullOrWhiteSpace(safe) ? "script" : safe) + ".json";
+    }
+
+    /// <summary>
+    /// 返回脚本应写入的实际文件名：优先沿用加载时的来源文件（文件名与显示名解耦，
+    /// 改名不会产生孤儿）；来源为空（新建/导入脚本）时按当前名字生成并记录。
+    /// </summary>
+    private string ResolveScriptFile(ScriptDocument script)
+    {
+        if (!string.IsNullOrWhiteSpace(script.SourceFile))
+            return script.SourceFile!;
+        string fileName = SafeScriptFileName(script.Name);
+        // 真正的新脚本（来源为空）不应覆盖磁盘上任何已存在的文件，同名时追加序号
+        string baseName = Path.GetFileNameWithoutExtension(fileName);
+        int n = 1;
+        while (File.Exists(Path.Combine(_scriptsDir, fileName)))
+            fileName = $"{baseName}_{n++}.json";
+        script.SourceFile = fileName;
+        return fileName;
+    }
+
+    /// <summary>
+    /// 增量保存：仅当脚本内容与上次写入的快照不同时才写盘。
+    /// 消除勾选、改分组、编辑等高频自动保存对全部文件的无谓重写。
+    /// </summary>
     private void SaveScripts()
     {
         foreach (var script in _scripts)
         {
-            string safe = string.Join("_", script.Name.Split(Path.GetInvalidFileNameChars()));
-            if (string.IsNullOrWhiteSpace(safe)) safe = "script";
-            File.WriteAllText(Path.Combine(_scriptsDir, safe + ".json"), ScriptSerializer.ToJson(script));
+            string fileName = ResolveScriptFile(script);
+            string json = ScriptSerializer.ToJson(script);
+            if (_lastSavedJson.TryGetValue(script, out string? prev) &&
+                string.Equals(prev, json, StringComparison.Ordinal) &&
+                File.Exists(Path.Combine(_scriptsDir, fileName)))
+                continue; // 内容未变且文件仍在 → 跳过写入
+            File.WriteAllText(Path.Combine(_scriptsDir, fileName), json);
+            _lastSavedJson[script] = json;
         }
     }
 
@@ -2130,9 +2173,8 @@ public partial class MainWindow : Window, IRunProgress
         string oldName = script.Name;
         var dialog = new RenameDialog(oldName) { Owner = this };
         if (dialog.ShowDialog() != true) return;
-        string oldSafe = string.Join("_", oldName.Split(Path.GetInvalidFileNameChars()));
-        try { File.Delete(Path.Combine(_scriptsDir, oldSafe + ".json")); }
-        catch { }
+        // 文件名与显示名解耦：SourceFile 保持不变，改名只改 Name、原地写回，
+        // 不再“删旧文件+建新文件”，从根上杜绝改名产生的孤儿文件。
         script.Name = dialog.ScriptName;
         SaveScripts();
         RefreshScriptList();
@@ -2343,16 +2385,20 @@ public partial class MainWindow : Window, IRunProgress
 
         foreach (var script in scripts.ToList())
         {
-            string safe = string.Join("_", script.Name.Split(Path.GetInvalidFileNameChars()));
+            // 按来源文件精准删除：文件名与显示名解耦后，按 Name 拼文件名会删错甚至删不掉
+            string fileName = !string.IsNullOrWhiteSpace(script.SourceFile)
+                ? script.SourceFile!
+                : SafeScriptFileName(script.Name);
             _scripts.Remove(script);
-            try { File.Delete(Path.Combine(_scriptsDir, safe + ".json")); }
+            _lastSavedJson.Remove(script);
+            try { File.Delete(Path.Combine(_scriptsDir, fileName)); }
             catch { }
         }
         if (_current != null && scripts.Contains(_current)) _current = null;
         RefreshScriptList();
         RefreshTree();
         RefreshJson();
-        SaveScripts();
+        // 不再全量重存：删除只针对目标文件，其余脚本未被修改，脏检查保存也无内容可写
         SetStatus($"已删除 {scripts.Count} 个脚本。");
     }
 

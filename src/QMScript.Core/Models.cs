@@ -70,6 +70,16 @@ public sealed class ScriptDocument : INotifyPropertyChanged
 
     public int RepeatCount { get; set; } = 1;
     public List<ScriptCommand> Commands { get; set; } = new();
+
+    /// <summary>
+    /// 该脚本在脚本目录中对应的实际文件名（仅文件名，不含路径）。
+    /// 仅运行时使用，不写入 JSON：让磁盘文件名与显示名 Name 解耦。
+    /// - 加载时从磁盘文件填入，此后保持稳定；
+    /// - 改名只改 Name、不动 SourceFile，因此不会留下孤儿文件；
+    /// - 删除时按 SourceFile 精准命中真实文件，避免按 Name 拼错文件名。
+    /// </summary>
+    [JsonIgnore]
+    public string? SourceFile { get; set; }
 }
 
 public sealed class KeyNameConverter : StringConverter

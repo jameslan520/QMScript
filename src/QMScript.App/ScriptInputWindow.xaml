@@ -3,7 +3,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="脚本输入" Width="460" SizeToContent="Height"
         WindowStartupLocation="CenterScreen" ResizeMode="NoResize" Topmost="True"
-        ShowInTaskbar="False">
+        ShowInTaskbar="False"
+        FocusManager.FocusedElement="{Binding ElementName=InputBox}">
     <Grid Margin="18,16">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
