@@ -15,6 +15,10 @@ public enum MouseAction
 public enum FocusMoveMode { Center, ClickablePoint }
 public enum ConditionKind { Always, WindowTitleContains, ForegroundProcessContains, VariableEquals, VariableGreaterThan, ExpressionTrue, ClipboardContains }
 public enum ScriptLanguage { JavaScript, CSharp }
+public enum ExternalScriptPreset { Python, PowerShell, VBScript, Batch, Custom }
+public enum ExternalScriptEncoding { Utf8, Utf8Bom, Utf16Le }
+public enum ExternalVariableMode { Environment, JsonFile }
+public enum ExternalResultMode { ResultFile, Stdout }
 public enum TextCaseMode { Upper, Lower, Title }
 public enum CaseSourceKind { Clipboard, Variable, Literal }
 public enum DataKind { List, Array2D, Dictionary }
@@ -101,6 +105,7 @@ public sealed class KeyNameConverter : StringConverter
 [JsonDerivedType(typeof(DecVarCommand), "decvar")]
 [JsonDerivedType(typeof(ConcatCommand), "concat")]
 [JsonDerivedType(typeof(ScriptBlockCommand), "scriptblock")]
+[JsonDerivedType(typeof(ExternalScriptCommand), "externalscript")]
 [JsonDerivedType(typeof(GotoCommand), "goto")]
 [JsonDerivedType(typeof(LabelCommand), "label")]
 [JsonDerivedType(typeof(CaseCommand), "case")]
@@ -358,6 +363,101 @@ public sealed class ScriptBlockCommand : ScriptCommand
     /// <summary>执行超时毫秒。</summary>
     [Description("脚本最长执行时间（毫秒），默认 2000。超时后 JS 中止、C# 强制结束独立进程。")]
     public int TimeoutMs { get; set; } = 2000;
+}
+
+/// <summary>
+/// 通用外部脚本块：把 Code 写成临时脚本文件，交给外部解释器（Python / PowerShell / VBScript / Batch / 自定义）执行。
+/// 变量通过环境变量或 vars.json 注入；脚本的标准输出（或结果文件）写回 OutputVar。
+/// </summary>
+public sealed class ExternalScriptCommand : ScriptCommand
+{
+    [Description("预设：Python / PowerShell / VBScript / Batch / Custom（自定义）。切换预设会自动填好解释器、扩展名、编码等，之后仍可手动修改。")]
+    public ExternalScriptPreset Preset { get; set; } = ExternalScriptPreset.PowerShell;
+
+    [Description("解释器命令行，支持占位符 {script}（临时脚本路径）与 {dir}（临时目录）。例：python \"{script}\"；powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"{script}\"。")]
+    public string Interpreter { get; set; } = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"{script}\"";
+
+    [Description("临时脚本文件扩展名，如 .py / .ps1 / .vbs / .bat / .cmd。")]
+    public string ScriptExtension { get; set; } = ".ps1";
+
+    [Description("脚本文件编码：Utf8（无 BOM）/ Utf8Bom / Utf16Le。PowerShell 5.1 建议 Utf8Bom，VBScript 建议 Utf16Le。")]
+    public ExternalScriptEncoding ScriptEncoding { get; set; } = ExternalScriptEncoding.Utf8Bom;
+
+    [Description("变量注入方式：Environment=按同名环境变量注入（推荐，最通用）；JsonFile=额外写 vars.json 供脚本自行解析。两种模式都会设置环境变量。")]
+    public ExternalVariableMode VariableMode { get; set; } = ExternalVariableMode.Environment;
+
+    [Description("结果获取方式：Stdout=脚本标准输出作为结果（推荐，用 print / Write-Output / WScript.Echo / echo 输出）；ResultFile=脚本把结果写入环境变量 QM_RESULT_FILE 指向的文件。")]
+    public ExternalResultMode ResultMode { get; set; } = ExternalResultMode.Stdout;
+
+    [Description("脚本正文。Python 用 print(...)，PowerShell 用 Write-Output，VBScript 用 WScript.Echo，Batch 用 echo 输出；输出内容即结果。可用“放大编辑”写多行代码。")]
+    public string Code { get; set; } = "# PowerShell 脚本块\nWrite-Output \"hello from PowerShell\"";
+
+    [Description("要注入的变量名，逗号分隔，如 name,count；脚本内按同名变量读取（Python: os.environ[\"name\"]；PowerShell: $env:name；Batch: %name%）。")]
+    public string InputVars { get; set; } = "";
+
+    [Description("脚本输出写入的变量名，如 result；之后用 {{result}} 输出。")]
+    public string OutputVar { get; set; } = "result";
+
+    [Description("最长执行时间（毫秒），超时后强制结束整个进程树。默认 5000。")]
+    public int TimeoutMs { get; set; } = 5000;
+
+    [Description("可选工作目录；留空则使用系统临时目录。")]
+    public string WorkingDirectory { get; set; } = "";
+}
+
+/// <summary>外部脚本预设：切换预设时把解释器/扩展名/编码/示例代码一次性写入命令。</summary>
+public static class ExternalScriptPresets
+{
+    public sealed record Definition(
+        string Interpreter, string ScriptExtension, ExternalScriptEncoding Encoding,
+        ExternalVariableMode VariableMode, ExternalResultMode ResultMode, string Code, string Hint);
+
+    private static readonly Definition PythonDef = new(
+        "python \"{script}\"", ".py", ExternalScriptEncoding.Utf8,
+        ExternalVariableMode.Environment, ExternalResultMode.Stdout,
+        "# Python 脚本块\n# 输入变量在 InputVars 填名字，代码里用 os.environ[\"name\"] 读取（runner 也会注入同名变量 name）\nname = os.environ.get(\"name\", \"\")\nprint(\"hello, \" + name)",
+        "需要本机安装 Python 并加入 PATH，或在解释器命令里写完整路径。");
+
+    private static readonly Definition PowerShellDef = new(
+        "powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File \"{script}\"", ".ps1", ExternalScriptEncoding.Utf8Bom,
+        ExternalVariableMode.Environment, ExternalResultMode.Stdout,
+        "# PowerShell 脚本块\n# 输入变量用 $env:name 读取（runner 也会注入同名变量 $name）\n$name = $env:name\nWrite-Output (\"hello, \" + $name)",
+        "使用 Windows 自带 Windows PowerShell 5.1，无需额外安装。");
+
+    private static readonly Definition VBScriptDef = new(
+        "cscript.exe //Nologo \"{script}\"", ".vbs", ExternalScriptEncoding.Utf16Le,
+        ExternalVariableMode.Environment, ExternalResultMode.Stdout,
+        "' VBScript 脚本块\n' 输入变量用 WScript.Shell.ExpandEnvironmentStrings(\"%name%\") 读取\nSet sh = CreateObject(\"WScript.Shell\")\nname = sh.ExpandEnvironmentStrings(\"%name%\")\nWScript.Echo \"hello, \" & name",
+        "使用 Windows 自带 cscript.exe；脚本以 UTF-16LE 编码保存以支持中文。");
+
+    private static readonly Definition BatchDef = new(
+        "cmd.exe /Q /C \"{script}\"", ".bat", ExternalScriptEncoding.Utf8,
+        ExternalVariableMode.Environment, ExternalResultMode.Stdout,
+        "@echo off\nchcp 65001 >nul\nrem 输入变量直接用 %name% 读取\necho hello, %name%",
+        "使用 Windows 自带 cmd.exe；脚本里加 chcp 65001 保证中文输出为 UTF-8。");
+
+    public static Definition? Get(ExternalScriptPreset preset) => preset switch
+    {
+        ExternalScriptPreset.Python => PythonDef,
+        ExternalScriptPreset.PowerShell => PowerShellDef,
+        ExternalScriptPreset.VBScript => VBScriptDef,
+        ExternalScriptPreset.Batch => BatchDef,
+        _ => null
+    };
+
+    /// <summary>把预设默认值写入命令；Custom 预设只改 Preset，不动其他属性。</summary>
+    public static void ApplyTo(ExternalScriptCommand command, ExternalScriptPreset preset)
+    {
+        command.Preset = preset;
+        var def = Get(preset);
+        if (def == null) return;
+        command.Interpreter = def.Interpreter;
+        command.ScriptExtension = def.ScriptExtension;
+        command.ScriptEncoding = def.Encoding;
+        command.VariableMode = def.VariableMode;
+        command.ResultMode = def.ResultMode;
+        command.Code = def.Code;
+    }
 }
 
 public sealed class GotoCommand : ScriptCommand

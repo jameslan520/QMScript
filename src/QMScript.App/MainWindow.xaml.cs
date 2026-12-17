@@ -928,27 +928,75 @@ public partial class MainWindow : Window, IRunProgress
     private void ShowProperties(object? target)
     {
         PropertyGrid.SelectedObject = target;
-        SyncCodeEditor(target as ScriptBlockCommand, updateVisibility: true);
+        SyncCodeEditor(target as ScriptBlockCommand, target as ExternalScriptCommand, updateVisibility: true);
         SyncSnippetPicker(target as TextSnippetCommand, updateVisibility: true);
     }
 
-    private void SyncCodeEditor(ScriptBlockCommand? block, bool updateVisibility = false)
+    private void SyncCodeEditor(ScriptBlockCommand? block, ExternalScriptCommand? external = null, bool updateVisibility = false)
     {
         _syncingCode = true;
+        bool hasCode = block != null || external != null;
         if (updateVisibility)
-            CodeEditorPanel.Visibility = block == null ? Visibility.Collapsed : Visibility.Visible;
-        CodeEditorBox.Text = block?.Code ?? "";
-        CodeVarsHint.Text = string.IsNullOrWhiteSpace(block?.InputVars)
+            CodeEditorPanel.Visibility = hasCode ? Visibility.Visible : Visibility.Collapsed;
+
+        string? code = block?.Code ?? external?.Code;
+        string? vars = block?.InputVars ?? external?.InputVars;
+        CodeEditorBox.Text = code ?? "";
+        CodeVarsHint.Text = string.IsNullOrWhiteSpace(vars)
             ? "（无）"
-            : string.Join("、", (block!.InputVars ?? "").Split(new[] { ',', '，' }, StringSplitOptions.RemoveEmptyEntries).Select(s => s.Trim()).Where(s => s.Length > 0));
+            : string.Join("、", (vars ?? "").Split(new[] { ',', '，' }, StringSplitOptions.RemoveEmptyEntries).Select(s => s.Trim()).Where(s => s.Length > 0));
+
+        // 外部脚本预设选择行
+        ExternalPresetPanel.Visibility = external == null ? Visibility.Collapsed : Visibility.Visible;
+        if (external != null)
+        {
+            _syncingPreset = true;
+            ExternalPresetBox.SelectedIndex = (int)external.Preset;
+            _syncingPreset = false;
+            var def = ExternalScriptPresets.Get(external.Preset);
+            ExternalPresetHint.Text = def?.Hint ?? "自定义：解释器/编码/结果模式完全由属性面板控制。";
+        }
         _syncingCode = false;
-        RefreshInlineTemplates(block);
+        RefreshInlineTemplates(block, external);
     }
 
-    private void RefreshInlineTemplates(ScriptBlockCommand? block)
+    private bool _syncingPreset;
+
+    private void ExternalPresetBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_syncingPreset || PropertyGrid.SelectedObject is not ExternalScriptCommand ext) return;
+        if (ExternalPresetBox.SelectedIndex < 0) return;
+        var preset = (ExternalScriptPreset)ExternalPresetBox.SelectedIndex;
+        string oldCode = ext.Code ?? "";
+        ExternalScriptPresets.ApplyTo(ext, preset);
+        _syncingCode = true;
+        CodeEditorBox.Text = ext.Code;
+        _syncingCode = false;
+        var def = ExternalScriptPresets.Get(preset);
+        ExternalPresetHint.Text = def?.Hint ?? "自定义：解释器/编码/结果模式完全由属性面板控制。";
+        foreach (var item in CommandItems())
+            if (item.Tag is ScriptCommand c) item.Header = Describe(c);
+        RefreshJson();
+        SaveScripts();
+        PropertyGrid.Refresh();
+        SetStatus(oldCode == ext.Code
+            ? $"已切换外部脚本预设：{preset}"
+            : $"已切换外部脚本预设：{preset}，示例代码已更新（可再修改）。");
+    }
+
+    private void RefreshInlineTemplates(ScriptBlockCommand? block, ExternalScriptCommand? external = null)
     {
         _syncingTemplate = true;
-        string lang = block?.Language == ScriptLanguage.CSharp ? "C#" : "JavaScript";
+        string lang = external != null
+            ? (external.Preset switch
+            {
+                ExternalScriptPreset.Python => "Python",
+                ExternalScriptPreset.PowerShell => "PowerShell",
+                ExternalScriptPreset.VBScript => "VBScript",
+                ExternalScriptPreset.Batch => "Batch",
+                _ => "全部"
+            })
+            : (block?.Language == ScriptLanguage.CSharp ? "C#" : "JavaScript");
         var items = new List<string> { "— 插入模板 —" };
         foreach (var template in _templateBundle.Templates)
         {
@@ -982,7 +1030,7 @@ public partial class MainWindow : Window, IRunProgress
         if (dialog.ShowDialog() != true) return;
         _templateBundle = CodeTemplateBundle.Create(dialog.Templates);
         UserLibrary.SaveTemplates(_templateBundle);
-        RefreshInlineTemplates(PropertyGrid.SelectedObject as ScriptBlockCommand);
+        RefreshInlineTemplates(PropertyGrid.SelectedObject as ScriptBlockCommand, PropertyGrid.SelectedObject as ExternalScriptCommand);
         SetStatus($"代码模板已保存到 {AppPaths.CodeTemplatesPath}（{dialog.Templates.Count} 个）。");
     }
 
@@ -1069,6 +1117,7 @@ public partial class MainWindow : Window, IRunProgress
             if (item.Tag is ScriptCommand c) item.Header = Describe(c);
         }
         if (command is ScriptBlockCommand block) SyncCodeEditor(block);
+        if (command is ExternalScriptCommand extCommand) SyncCodeEditor(null, extCommand);
         if (command is TextSnippetCommand snippet) SyncSnippetPicker(snippet);
         RefreshJson();
         SaveScripts();
@@ -1082,6 +1131,11 @@ public partial class MainWindow : Window, IRunProgress
         if (PropertyGrid.SelectedObject is ScriptBlockCommand block)
         {
             block.Code = CodeEditorBox.Text;
+            RefreshJson();
+        }
+        else if (PropertyGrid.SelectedObject is ExternalScriptCommand ext)
+        {
+            ext.Code = CodeEditorBox.Text;
             RefreshJson();
         }
     }
@@ -1114,6 +1168,7 @@ public partial class MainWindow : Window, IRunProgress
             DecVarCommand dec => $"变量 {dec.Name} -= {dec.Step}",
             ConcatCommand concat => $"字符串 {concat.Name} = \"{concat.Template}\"",
             ScriptBlockCommand block => $"脚本块({block.Language}) → {block.OutputVar}",
+            ExternalScriptCommand ext => $"外部脚本({ext.Preset}) → {ext.OutputVar}",
             GotoCommand jump => $"跳转到 {jump.TargetLabel}",
             LabelCommand label => $"标签 {label.Name}",
             CaseCommand c => $"大小写 {c.Mode}（{c.Source}）→ {c.OutputVar}",
@@ -1188,7 +1243,8 @@ public partial class MainWindow : Window, IRunProgress
         25 => new TextSnippetCommand(),
         26 => new GridCellClickCommand(),
         27 => new InputCommand(),
-        28 => new StopCommand(),
+        28 => new ExternalScriptCommand(),
+        29 => new StopCommand(),
         _ => new StopCommand()
     };
 
@@ -2017,21 +2073,45 @@ public partial class MainWindow : Window, IRunProgress
 
     private void ExpandCodeButton_Click(object sender, RoutedEventArgs e)
     {
-        if (PropertyGrid.SelectedObject is not ScriptBlockCommand block) return;
-        string hint =
-            $"语言：{block.Language}  ·  输出变量：{block.OutputVar}  ·  超时：{block.TimeoutMs} ms\n" +
-            $"输入变量：{(string.IsNullOrWhiteSpace(block.InputVars) ? "（无）" : block.InputVars)}\n" +
-            "最后一行表达式或 return 的值作为结果；点“确定”后写回脚本。";
-        var dialog = new CodeEditorWindow($"放大编辑 - {Describe(block)}", hint, block.Code, block.Language) { Owner = this };
-        if (dialog.ShowDialog() != true) return;
-        if (string.Equals(block.Code, dialog.Code, StringComparison.Ordinal)) return;
-        block.Code = dialog.Code;
-        _syncingCode = true;
-        CodeEditorBox.Text = dialog.Code;
-        _syncingCode = false;
-        RefreshJson();
-        SaveScripts();
-        SetStatus($"脚本块代码已更新（{dialog.Code.Length} 字符）。");
+        if (PropertyGrid.SelectedObject is ScriptBlockCommand block)
+        {
+            string hint =
+                $"语言：{block.Language}  ·  输出变量：{block.OutputVar}  ·  超时：{block.TimeoutMs} ms\n" +
+                $"输入变量：{(string.IsNullOrWhiteSpace(block.InputVars) ? "（无）" : block.InputVars)}\n" +
+                "最后一行表达式或 return 的值作为结果；点“确定”后写回脚本。";
+            var dialog = new CodeEditorWindow($"放大编辑 - {Describe(block)}", hint, block.Code, block.Language) { Owner = this };
+            if (dialog.ShowDialog() != true) return;
+            if (string.Equals(block.Code, dialog.Code, StringComparison.Ordinal)) return;
+            block.Code = dialog.Code;
+            _syncingCode = true;
+            CodeEditorBox.Text = dialog.Code;
+            _syncingCode = false;
+            RefreshJson();
+            SaveScripts();
+            SetStatus($"脚本块代码已更新（{dialog.Code.Length} 字符）。");
+            return;
+        }
+
+        if (PropertyGrid.SelectedObject is ExternalScriptCommand ext)
+        {
+            var def = ExternalScriptPresets.Get(ext.Preset);
+            string hint =
+                $"外部脚本：{ext.Preset}  ·  输出变量：{ext.OutputVar}  ·  超时：{ext.TimeoutMs} ms\n" +
+                $"解释器：{ext.Interpreter}\n" +
+                $"输入变量：{(string.IsNullOrWhiteSpace(ext.InputVars) ? "（无）" : ext.InputVars)}\n" +
+                $"结果模式：{ext.ResultMode}；{def?.Hint ?? "自定义预设"}\n" +
+                "点“确定”后写回脚本。";
+            var dialog = new CodeEditorWindow($"放大编辑 - {Describe(ext)}", hint, ext.Code, ext.Preset) { Owner = this };
+            if (dialog.ShowDialog() != true) return;
+            if (string.Equals(ext.Code, dialog.Code, StringComparison.Ordinal)) return;
+            ext.Code = dialog.Code;
+            _syncingCode = true;
+            CodeEditorBox.Text = dialog.Code;
+            _syncingCode = false;
+            RefreshJson();
+            SaveScripts();
+            SetStatus($"外部脚本代码已更新（{dialog.Code.Length} 字符）。");
+        }
     }
 
     private void NewScriptButton_Click(object sender, RoutedEventArgs e)
@@ -2633,6 +2713,7 @@ public partial class MainWindow : Window, IRunProgress
         _runCts?.Cancel();
         _runnerClient?.Stop();
         CSharpScriptRunner.KillAllWorkers();
+        ExternalScriptRunner.KillAllWorkers();
         _statusWindow?.Close();
         _statusWindow = null;
         _helpWindow?.Close();

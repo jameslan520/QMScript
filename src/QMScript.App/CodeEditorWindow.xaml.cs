@@ -228,8 +228,298 @@ public partial class CodeEditorWindow : Window
             """)
     ];
 
+    // ===== 外部脚本分语言常用模板：选中预设后按语言列出，插入即可运行 =====
+    private static readonly TemplateItem[] PythonTemplates =
+    [
+        new("输出文本（结果）", """
+            # 标准输出即结果，写回 OutputVar
+            print("你好，世界")
+            """),
+        new("读取输入变量 name", """
+            # InputVars 填 name；runner 已注入同名变量 name，也可用 os.environ 读取
+            print("收到：" + name)
+            """),
+        new("数字转换与运算", """
+            # InputVars 填 a,b（字符串形式数字）：直接相加会拼接，先转数字
+            total = int(a) + float(b) * 2
+            print("结果：" + str(total))
+            """),
+        new("字符串处理", """
+            # trim 去空格，split 拆分，join 合并，zfill 补零
+            s = "  张三,李四  ".strip()
+            parts = [p for p in s.split(",") if p]
+            print("/".join(parts) + " 共" + str(len(parts)) + "项")
+            """),
+        new("判断 if / else", """
+            # InputVars 填 score（字符串形式数字）
+            n = int(score)
+            print("及格" if n >= 60 else "不及格")
+            """),
+        new("for 循环求和", """
+            total = 0
+            for i in range(1, 11):
+                total += i
+            print("1..10 的和 = " + str(total))
+            """),
+        new("读取 vars.json", """
+            # QM_VARS_FILE 是 vars.json 路径，UTF-8 明文
+            import json
+            with open(QM_VARS_FILE, encoding="utf-8") as f:
+                data = json.load(f)
+            print("name = " + data.get("name", ""))
+            """),
+        new("生成 JSON 列表", """
+            # 输出 JSON 文本，后续用“提取元素”按 [索引] 取值
+            import json
+            arr = ["I0.0", "I0.1", "Q0.0"]
+            print(json.dumps(arr, ensure_ascii=False))
+            """),
+        new("写入结果文件（ResultFile）", """
+            # 结果模式选 ResultFile 时用：把内容写入 QM_RESULT_FILE
+            with open(QM_RESULT_FILE, "w", encoding="utf-8") as f:
+                f.write("这是结果内容")
+            """),
+        new("读写文本文件", """
+            # InputVars 填 path（完整路径）
+            import os
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("第一行\\n第二行\\n")
+            with open(path, encoding="utf-8") as f:
+                print(f.read())
+            """),
+        new("延时", """
+            import time
+            time.sleep(1)   # 秒；可用小数如 0.5
+            print("延时结束")
+            """),
+        new("异常处理", """
+            # 出错时写状态栏的是 stderr；try/except 让脚本继续给结果
+            try:
+                n = int("abc")
+            except Exception as e:
+                print("出错了：" + str(e))
+            """)
+    ];
+
+    private static readonly TemplateItem[] PowerShellTemplates =
+    [
+        new("输出文本（结果）", """
+            # Write-Output 的内容即结果，写回 OutputVar
+            Write-Output "你好，世界"
+            """),
+        new("读取输入变量 name", """
+            # InputVars 填 name；runner 已注入 $name，也可用 $env:name
+            Write-Output ("收到：" + $name)
+            """),
+        new("数字转换与运算", """
+            # InputVars 填 a,b（字符串形式数字），先转数字再相加
+            $total = [int]$a + [double]$b * 2
+            Write-Output ("结果：" + $total)
+            """),
+        new("字符串处理", """
+            # Trim 去空格，-split 拆分，-join 合并，PadLeft 补零
+            $s = "  张三,李四  ".Trim()
+            $parts = $s -split ","
+            Write-Output (($parts -join "/") + " 共" + $parts.Count + "项")
+            """),
+        new("判断 if / else", """
+            # InputVars 填 score（字符串形式数字）
+            $n = [int]$score
+            if ($n -ge 60) { Write-Output "及格" } else { Write-Output "不及格" }
+            """),
+        new("for 循环求和", """
+            $total = 0
+            for ($i = 1; $i -le 10; $i++) { $total += $i }
+            Write-Output ("1..10 的和 = " + $total)
+            """),
+        new("读取 vars.json", """
+            # QM_VARS_FILE 是 vars.json 路径
+            $data = Get-Content -Raw -Encoding UTF8 $QM_VARS_FILE | ConvertFrom-Json
+            Write-Output ("name = " + $data.name)
+            """),
+        new("生成 JSON 列表", """
+            $arr = @("I0.0", "I0.1", "Q0.0")
+            Write-Output ($arr | ConvertTo-Json -Compress)
+            """),
+        new("写入结果文件（ResultFile）", """
+            # 结果模式选 ResultFile 时用
+            [IO.File]::WriteAllText($QM_RESULT_FILE, "这是结果内容", [Text.Encoding]::UTF8)
+            """),
+        new("读写文本文件", """
+            # InputVars 填 path（完整路径）
+            [IO.File]::WriteAllText($path, "第一行`n第二行`n", [Text.Encoding]::UTF8)
+            $text = [IO.File]::ReadAllText($path, [Text.Encoding]::UTF8)
+            Write-Output $text
+            """),
+        new("延时", """
+            Start-Sleep -Milliseconds 500
+            Write-Output "延时结束"
+            """),
+        new("异常处理", """
+            try {
+                $n = [int]"abc"
+            } catch {
+                Write-Output ("出错了：" + $_.Exception.Message)
+            }
+            """)
+    ];
+
+    private static readonly TemplateItem[] VBScriptTemplates =
+    [
+        new("输出文本（结果）", """
+            ' WScript.Echo 的内容即结果，写回 OutputVar
+            WScript.Echo "你好，世界"
+            """),
+        new("读取输入变量 name", """
+            ' InputVars 填 name；runner 已注入同名变量 name
+            WScript.Echo "收到：" & name
+            """),
+        new("数字转换与运算", """
+            ' InputVars 填 a,b（字符串形式数字），CInt/CDbl 转换
+            total = CInt(a) + CDbl(b) * 2
+            WScript.Echo "结果：" & total
+            """),
+        new("字符串处理", """
+            s = "  张三,李四  "
+            s = Trim(s)
+            arr = Split(s, ",")
+            WScript.Echo Join(arr, "/") & " 共" & UBound(arr) + 1 & "项"
+            """),
+        new("判断 if / else", """
+            ' InputVars 填 score（字符串形式数字）
+            n = CInt(score)
+            If n >= 60 Then
+                WScript.Echo "及格"
+            Else
+                WScript.Echo "不及格"
+            End If
+            """),
+        new("For 循环求和", """
+            total = 0
+            For i = 1 To 10
+                total = total + i
+            Next
+            WScript.Echo "1..10 的和 = " & total
+            """),
+        new("Do While 循环", """
+            i = 1
+            Do While i <= 5
+                WScript.Echo "第" & i & "次"
+                i = i + 1
+            Loop
+            """),
+        new("写入结果文件（ResultFile）", """
+            ' 结果模式选 ResultFile 时用；QM_SH 由 runner 注入
+            Set f = CreateObject("Scripting.FileSystemObject").OpenTextFile(QM_RESULT_FILE, 2, True, -1)
+            f.Write "这是结果内容"
+            f.Close
+            """),
+        new("读写文本文件", """
+            ' InputVars 填 path（完整路径）；-1 表示 Unicode 写入
+            Set fso = CreateObject("Scripting.FileSystemObject")
+            Set w = fso.OpenTextFile(path, 2, True, -1)
+            w.WriteLine "第一行"
+            w.Close
+            Set r = fso.OpenTextFile(path, 1, False, -1)
+            WScript.Echo r.ReadAll
+            r.Close
+            """),
+        new("延时", """
+            WScript.Sleep 500   ' 毫秒
+            WScript.Echo "延时结束"
+            """),
+        new("异常处理", """
+            On Error Resume Next
+            n = CInt("abc")
+            If Err.Number <> 0 Then
+                WScript.Echo "出错了：" & Err.Description
+                Err.Clear
+            End If
+            On Error GoTo 0
+            """)
+    ];
+
+    private static readonly TemplateItem[] BatchTemplates =
+    [
+        new("输出文本（结果）", """
+            @echo off
+            echo 你好，世界
+            """),
+        new("读取输入变量 name", """
+            @echo off
+            echo 收到：%name%
+            """),
+        new("数字运算", """
+            @echo off
+            set /a total=3+5*2
+            echo 结果：%total%
+            """),
+        new("字符串拼接与截取", """
+            @echo off
+            set "a=Hello"
+            set "b=World"
+            echo %a% %b%
+            echo 前3字符：%a:~0,3%
+            """),
+        new("判断 if / else", """
+            @echo off
+            if %n% GEQ 60 (echo 及格) else (echo 不及格)
+            """),
+        new("for 循环", """
+            @echo off
+            for /L %%i in (1,1,5) do echo 第%%i次
+            """),
+        new("遍历目录文件", """
+            @echo off
+            for %%f in (*.txt) do echo %%f
+            """),
+        new("写入结果文件（ResultFile）", """
+            @echo off
+            > "%QM_RESULT_FILE%" echo 这是结果内容
+            """),
+        new("读取文件每一行", """
+            @echo off
+            for /F "usebackq delims=" %%L in ("%path%") do echo %%L
+            """),
+        new("延时", """
+            @echo off
+            timeout /T 2 /NOBREAK >nul
+            echo 延时结束
+            """),
+        new("调用系统命令", """
+            @echo off
+            ping -n 1 127.0.0.1 >nul
+            echo 命令执行完成，退出码 %ERRORLEVEL%
+            """)
+    ];
+
+    private static readonly TemplateItem[] CustomScriptTemplates =
+    [
+        new("读取环境变量 name", """
+            rem Custom 预设不做变量注入，自行从环境变量读取：
+            rem Python:     os.environ.get("name", "")
+            rem PowerShell: $env:name
+            rem VBScript:   CreateObject("WScript.Shell").ExpandEnvironmentStrings("%name%")
+            rem Batch:      %name%
+            """),
+        new("写入结果文件（ResultFile）", """
+            rem 解释器命令支持 {result} 占位符；脚本也可读环境变量 QM_RESULT_FILE
+            rem 写入该文件的内容即结果（UTF-8）
+            """)
+    ];
+
+    private static TemplateItem[] TemplatesForPreset(ExternalScriptPreset preset) => preset switch
+    {
+        ExternalScriptPreset.Python => PythonTemplates,
+        ExternalScriptPreset.PowerShell => PowerShellTemplates,
+        ExternalScriptPreset.VBScript => VBScriptTemplates,
+        ExternalScriptPreset.Batch => BatchTemplates,
+        _ => CustomScriptTemplates
+    };
+
     public string Code { get; private set; } = "";
     private bool _settingTemplate;
+    private ExternalScriptPreset? _externalPreset;
 
     public CodeEditorWindow(string title, string hint, string code, ScriptLanguage language)
     {
@@ -252,16 +542,58 @@ public partial class CodeEditorWindow : Window
         };
     }
 
+    /// <summary>外部脚本放大编辑：按预设提供对应语言的模板与提示。</summary>
+    public CodeEditorWindow(string title, string hint, string code, ExternalScriptPreset preset)
+    {
+        InitializeComponent();
+        Title = title;
+        TitleText.Text = title;
+        HintText.Text = hint;
+        CodeBox.Text = code;
+        Code = code;
+        _externalPreset = preset;
+        BuildTemplateItems();
+        TemplateHint.Text = $"外部脚本：{preset} · 插入到光标位置";
+        Loaded += (_, _) =>
+        {
+            CodeBox.Focus();
+            CodeBox.CaretIndex = CodeBox.Text.Length;
+            CodeBox.ScrollToEnd();
+        };
+    }
+
     private void BuildTemplateItems()
     {
         var items = new List<TemplateItem> { new("— 选择模板插入 —", "") };
-        items.AddRange(_language == ScriptLanguage.JavaScript ? JavaScriptTemplates : CSharpTemplates);
-        string lang = _language == ScriptLanguage.JavaScript ? "JavaScript" : "C#";
-        foreach (var t in UserLibrary.LoadTemplates().Templates)
+        if (_externalPreset.HasValue)
         {
-            if (string.IsNullOrWhiteSpace(t.Name)) continue;
-            if (t.Language != "全部" && !string.Equals(t.Language, lang, StringComparison.OrdinalIgnoreCase)) continue;
-            items.Add(new TemplateItem("自定义：" + t.Name, t.Content, true));
+            var preset = _externalPreset.Value;
+            items.AddRange(TemplatesForPreset(preset));
+            string langName = preset switch
+            {
+                ExternalScriptPreset.Python => "Python",
+                ExternalScriptPreset.PowerShell => "PowerShell",
+                ExternalScriptPreset.VBScript => "VBScript",
+                ExternalScriptPreset.Batch => "Batch",
+                _ => ""
+            };
+            foreach (var t in UserLibrary.LoadTemplates().Templates)
+            {
+                if (string.IsNullOrWhiteSpace(t.Name)) continue;
+                if (t.Language != "全部" && !string.Equals(t.Language, langName, StringComparison.OrdinalIgnoreCase)) continue;
+                items.Add(new TemplateItem("自定义：" + t.Name, t.Content, true));
+            }
+        }
+        else
+        {
+            items.AddRange(_language == ScriptLanguage.JavaScript ? JavaScriptTemplates : CSharpTemplates);
+            string lang = _language == ScriptLanguage.JavaScript ? "JavaScript" : "C#";
+            foreach (var t in UserLibrary.LoadTemplates().Templates)
+            {
+                if (string.IsNullOrWhiteSpace(t.Name)) continue;
+                if (t.Language != "全部" && !string.Equals(t.Language, lang, StringComparison.OrdinalIgnoreCase)) continue;
+                items.Add(new TemplateItem("自定义：" + t.Name, t.Content, true));
+            }
         }
         TemplateBox.ItemsSource = items;
         TemplateBox.SelectedIndex = 0;

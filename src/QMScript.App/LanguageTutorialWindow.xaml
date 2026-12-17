@@ -1,7 +1,7 @@
 <Window x:Class="QMScript.App.LanguageTutorialWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="键鼠精灵 · 编程语言基础教程" Height="720" Width="940" MinHeight="460" MinWidth="680"
+        Title="键鼠精灵 · 编程语言基础教程（含外部脚本）" Height="720" Width="940" MinHeight="460" MinWidth="680"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
     <Window.Resources>
         <Style TargetType="Paragraph" x:Key="H2">
@@ -304,6 +304,255 @@
                         <Paragraph Style="{StaticResource H3}">怎么用结果</Paragraph>
                         <Paragraph>结果是一个含 88 个地址的 JSON 列表（存进 OutputVar，如 s7）。用“提取元素”命令、Path 填 [0] 取 I0.0、填 [87] 取 I10.7；在循环里填 [{{i}}] 可逐个取出。要生成其它范围，改代码开头的 prefix（如 Q、M、V）和 maxByte 即可，比如 Q0.0~Q5.7 就把 prefix 改 "Q"、maxByte 改 5。</Paragraph>
                         <Paragraph>内置模板的<Bold>“生成S7地址 I0.0~I10.7”</Bold>片段（JS / C# 各一个）可直接插入代码；示例脚本<Bold>“示例_生成西门子S7地址.json”</Bold>演示两种语言从生成到取出首尾地址的完整流程，可在“示例”分组直接打开参考。</Paragraph>
+                    </FlowDocument>
+                </FlowDocumentScrollViewer>
+            </TabItem>
+
+            <TabItem Header="外部脚本导览">
+                <FlowDocumentScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <FlowDocument FontFamily="Microsoft YaHei, Segoe UI" FontSize="13" LineHeight="1.55" PagePadding="20,14,20,20">
+                        <Paragraph Style="{StaticResource H2}">外部脚本是什么？</Paragraph>
+                        <Paragraph>外部脚本把一段代码写成临时脚本文件，交给系统自带的 PowerShell / VBScript / Batch 或本机 Python 解释器执行，适合复用已有脚本、调用系统命令、读写注册表等场景。它和“脚本块（JS/C#）”的区别：脚本块在程序内运行，外部脚本调用独立解释器，能力更接近原生系统脚本。</Paragraph>
+
+                        <Paragraph Style="{StaticResource H3}">怎么用</Paragraph>
+                        <Paragraph>
+                            <Run>① 命令下拉选“外部脚本 (PS/VBS/BAT/Python)”；</Run><LineBreak/>
+                            <Run>② 选中命令后，在右侧代码框上方的“语言预设”选一种语言；</Run><LineBreak/>
+                            <Run>③ InputVars 填要传入的变量名（逗号分隔）；</Run><LineBreak/>
+                            <Run>④ 点“放大编辑”写代码，可用“插入常用模板”快速插入该语言片段；</Run><LineBreak/>
+                            <Run>⑤ OutputVar 填结果变量名；</Run><LineBreak/>
+                            <Run>⑥ 用“文本”命令写双花括号包裹的结果变量名即可使用结果。</Run>
+                        </Paragraph>
+
+                        <Paragraph Style="{StaticResource H3}">四种语言怎么选</Paragraph>
+                        <Paragraph>
+                            <Run>• PowerShell：系统自带，功能强、语法现代，处理文本/JSON/系统管理首选；</Run><LineBreak/>
+                            <Run>• Python：需自行安装，生态最丰富，做数据处理、复杂算法首选；</Run><LineBreak/>
+                            <Run>• VBScript：系统自带，语法简单，适合老脚本迁移；</Run><LineBreak/>
+                            <Run>• Batch：系统自带，适合简单的文件/目录与批处理命令。</Run>
+                        </Paragraph>
+
+                        <Paragraph Style="{StaticResource H3}">统一的两个约定</Paragraph>
+                        <Paragraph>
+                            <Run>1. 结果：脚本的标准输出（去掉末尾换行）写回 OutputVar；结果模式选 ResultFile 时，改读 QM_RESULT_FILE 文件的内容。</Run><LineBreak/>
+                            <Run>2. 变量：InputVars 里的名字注入为同名环境变量，还会生成 vars.json（路径在 QM_VARS_FILE）。在代码里读环境变量或用注入的同名脚本变量即可，不写双花括号。</Run>
+                        </Paragraph>
+
+                        <Paragraph Style="{StaticResource H3}">变量与编码注意</Paragraph>
+                        <Paragraph>字符串赋值请用“字符串拼接”命令：变量赋值按算式求值，纯文本（如“张三”“苹果,香蕉”）会被算成 0。Python / PowerShell 预设还会把变量注入成同名脚本变量；VBScript / Batch 直接用环境变量。中文在 PowerShell / Python / Batch 用 UTF-8，在 VBScript 用系统 ANSI 代码页解码，均已自动处理，正常写中文即可。</Paragraph>
+                    </FlowDocument>
+                </FlowDocumentScrollViewer>
+            </TabItem>
+
+            <TabItem Header="Python 基础">
+                <FlowDocumentScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <FlowDocument FontFamily="Microsoft YaHei, Segoe UI" FontSize="13" LineHeight="1.55" PagePadding="20,14,20,20">
+                        <Paragraph Style="{StaticResource H2}">Python 基础（需本机安装 Python）</Paragraph>
+                        <Paragraph>标准输出 print(...) 的内容即结果；InputVars 的变量按同名字符串注入（也注入为同名变量）。缩进用 4 个空格，代码块用冒号结尾。</Paragraph>
+
+                        <Paragraph Style="{StaticResource H3}">1. 变量、注释与输出</Paragraph>
+                        <Paragraph Style="{StaticResource Code}">
+<Run xml:space="preserve"># 单行注释；name 来自 InputVars</Run>
+<LineBreak/>
+<Run xml:space="preserve">a = 10              # 数字</Run>
+<LineBreak/>
+<Run xml:space="preserve">s = "张三"           # 字符串</Run>
+<LineBreak/>
+<Run xml:space="preserve">print("你好，" + name)</Run>
+</Paragraph>
+
+                        <Paragraph Style="{StaticResource H3}">2. 数字转换与运算</Paragraph>
+                        <Paragraph>传进来的变量都是文本，直接相加会拼接，先转数字：</Paragraph>
+                        <Paragraph Style="{StaticResource Code}">
+<Run xml:space="preserve"># InputVars 填 a,b；a="12"、b="8"</Run>
+<LineBreak/>
+<Run xml:space="preserve">print(int(a) + int(b))       # 20，不是 "128"</Run>
+<LineBreak/>
+<Run xml:space="preserve">print(round(float(a) / 3, 2))  # 保留两位小数</Run>
+</Paragraph>
+
+                        <Paragraph Style="{StaticResource H3}">3. 字符串与列表</Paragraph>
+                        <Paragraph Style="{StaticResource Code}">
+<Run xml:space="preserve">s = "  张三,李四  ".strip()      # 去首尾空格</Run>
+<LineBreak/>
+<Run xml:space="preserve">parts = [x for x in s.split(",") if x]  # 拆分并过滤空项</Run>
+<LineBreak/>
+<Run xml:space="preserve">print("/".join(parts), len(parts))  # 合并 / 计数</Run>
+</Paragraph>
+
+                        <Paragraph Style="{StaticResource H3}">4. 判断与循环</Paragraph>
+                        <Paragraph Style="{StaticResource Code}">
+<Run xml:space="preserve">n = int(score)  # InputVars 填 score</Run>
+<LineBreak/>
+<Run xml:space="preserve">print("及格" if n &gt;= 60 else "不及格")</Run>
+<LineBreak/>
+<Run xml:space="preserve">total = 0</Run>
+<LineBreak/>
+<Run xml:space="preserve">for i in range(1, 11):   # 1..10</Run>
+<LineBreak/>
+<Run xml:space="preserve">    total += i</Run>
+<LineBreak/>
+<Run xml:space="preserve">print(total)  # 55</Run>
+</Paragraph>
+
+                        <Paragraph Style="{StaticResource H3}">5. JSON 与结果</Paragraph>
+                        <Paragraph>标准输出（print 的内容）即结果，写回 OutputVar。要返回多个值，用 json.dumps 输出 JSON 文本，再用“提取元素”按 [索引] 取：</Paragraph>
+                        <Paragraph Style="{StaticResource Code}">
+<Run xml:space="preserve">import json</Run>
+<LineBreak/>
+<Run xml:space="preserve">print(json.dumps(["I0.0", "I0.1", "Q0.0"], ensure_ascii=False))</Run>
+</Paragraph>
+                        <Paragraph>需安装 Python 并加入 PATH；若机器用 py 启动器，把“解释器”属性改成 py -3 "{script}"。详细配置见帮助第七章。</Paragraph>
+                    </FlowDocument>
+                </FlowDocumentScrollViewer>
+            </TabItem>
+
+            <TabItem Header="PowerShell 基础">
+                <FlowDocumentScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <FlowDocument FontFamily="Microsoft YaHei, Segoe UI" FontSize="13" LineHeight="1.55" PagePadding="20,14,20,20">
+                        <Paragraph Style="{StaticResource H2}">PowerShell 基础（系统自带，无需安装）</Paragraph>
+                        <Paragraph>Write-Output 的内容即结果；InputVars 的变量用 $env:名字 或注入的 $名字 读取。变量以 $ 开头，命令不区分大小写。</Paragraph>
+
+                        <Paragraph Style="{StaticResource H3}">1. 变量、注释与输出</Paragraph>
+                        <Paragraph Style="{StaticResource Code}">
+<Run xml:space="preserve"># 单行注释；name 来自 InputVars</Run>
+<LineBreak/>
+<Run xml:space="preserve">$a = 10              # 数字</Run>
+<LineBreak/>
+<Run xml:space="preserve">$s = "张三"           # 字符串</Run>
+<LineBreak/>
+<Run xml:space="preserve">Write-Output ("你好，" + $name)</Run>
+</Paragraph>
+
+                        <Paragraph Style="{StaticResource H3}">2. 数字转换与运算</Paragraph>
+                        <Paragraph Style="{StaticResource Code}">
+<Run xml:space="preserve"># InputVars 填 a,b；先转数字</Run>
+<LineBreak/>
+<Run xml:space="preserve">$total = [int]$a + [int]$b      # 20</Run>
+<LineBreak/>
+<Run xml:space="preserve">Write-Output ([math]::Round([double]$a / 3, 2))</Run>
+</Paragraph>
+
+                        <Paragraph Style="{StaticResource H3}">3. 字符串与数组</Paragraph>
+                        <Paragraph Style="{StaticResource Code}">
+<Run xml:space="preserve">$s = "  张三,李四  ".Trim()</Run>
+<LineBreak/>
+<Run xml:space="preserve">$parts = $s -split ","          # 拆分</Run>
+<LineBreak/>
+<Run xml:space="preserve">Write-Output (($parts -join "/") + " 共" + $parts.Count + "项")</Run>
+</Paragraph>
+
+                        <Paragraph Style="{StaticResource H3}">4. 判断与循环</Paragraph>
+                        <Paragraph Style="{StaticResource Code}">
+<Run xml:space="preserve">$n = [int]$score  # InputVars 填 score</Run>
+<LineBreak/>
+<Run xml:space="preserve">if ($n -ge 60) { Write-Output "及格" } else { Write-Output "不及格" }</Run>
+<LineBreak/>
+<Run xml:space="preserve">$total = 0</Run>
+<LineBreak/>
+<Run xml:space="preserve">for ($i = 1; $i -le 10; $i++) { $total += $i }</Run>
+<LineBreak/>
+<Run xml:space="preserve">Write-Output $total  # 55</Run>
+</Paragraph>
+                        <Paragraph>比较符用 -ge / -le / -eq / -ne / -gt / -lt，不用 &gt; &lt; 符号。JSON 用 ConvertFrom-Json / ConvertTo-Json。默认解释器已带 -ExecutionPolicy Bypass，不会因执行策略被拦截。</Paragraph>
+                    </FlowDocument>
+                </FlowDocumentScrollViewer>
+            </TabItem>
+
+            <TabItem Header="VBScript 基础">
+                <FlowDocumentScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <FlowDocument FontFamily="Microsoft YaHei, Segoe UI" FontSize="13" LineHeight="1.55" PagePadding="20,14,20,20">
+                        <Paragraph Style="{StaticResource H2}">VBScript 基础（系统自带 cscript）</Paragraph>
+                        <Paragraph>WScript.Echo 的内容即结果；InputVars 的变量注入为同名变量，也可用 WScript.Shell 读取环境变量。注释用单引号 '，语句不需分号结尾。</Paragraph>
+
+                        <Paragraph Style="{StaticResource H3}">1. 变量、注释与输出</Paragraph>
+                        <Paragraph Style="{StaticResource Code}">
+<Run xml:space="preserve">' 单行注释；name 来自 InputVars</Run>
+<LineBreak/>
+<Run xml:space="preserve">a = 10              ' 数字</Run>
+<LineBreak/>
+<Run xml:space="preserve">s = "张三"           ' 字符串</Run>
+<LineBreak/>
+<Run xml:space="preserve">WScript.Echo "你好，" &amp; name</Run>
+</Paragraph>
+
+                        <Paragraph Style="{StaticResource H3}">2. 数字转换与运算</Paragraph>
+                        <Paragraph Style="{StaticResource Code}">
+<Run xml:space="preserve">' InputVars 填 a,b；CInt/CDbl 转换，&amp; 用于拼接</Run>
+<LineBreak/>
+<Run xml:space="preserve">total = CInt(a) + CInt(b)</Run>
+<LineBreak/>
+<Run xml:space="preserve">WScript.Echo total   ' 20</Run>
+</Paragraph>
+
+                        <Paragraph Style="{StaticResource H3}">3. 字符串与数组</Paragraph>
+                        <Paragraph Style="{StaticResource Code}">
+<Run xml:space="preserve">s = Trim("  张三,李四  ")</Run>
+<LineBreak/>
+<Run xml:space="preserve">arr = Split(s, ",")</Run>
+<LineBreak/>
+<Run xml:space="preserve">WScript.Echo Join(arr, "/") &amp; " 共" &amp; (UBound(arr) + 1) &amp; "项"</Run>
+</Paragraph>
+
+                        <Paragraph Style="{StaticResource H3}">4. 判断与循环</Paragraph>
+                        <Paragraph Style="{StaticResource Code}">
+<Run xml:space="preserve">n = CInt(score)  ' InputVars 填 score</Run>
+<LineBreak/>
+<Run xml:space="preserve">If n &gt;= 60 Then</Run>
+<LineBreak/>
+<Run xml:space="preserve">    WScript.Echo "及格"</Run>
+<LineBreak/>
+<Run xml:space="preserve">Else</Run>
+<LineBreak/>
+<Run xml:space="preserve">    WScript.Echo "不及格"</Run>
+<LineBreak/>
+<Run xml:space="preserve">End If</Run>
+<LineBreak/>
+<Run xml:space="preserve">For i = 1 To 10 : total = total + i : Next</Run>
+</Paragraph>
+                        <Paragraph>延时用 WScript.Sleep 毫秒数；异常处理用 On Error Resume Next 配合 Err.Number。脚本以 UTF-16LE 保存以支持中文，输出按系统 ANSI 代码页解码，正常写中文即可。VBScript 没有内置 JSON，复杂结构建议改用 PowerShell 或 Python。</Paragraph>
+                    </FlowDocument>
+                </FlowDocumentScrollViewer>
+            </TabItem>
+
+            <TabItem Header="Batch 基础">
+                <FlowDocumentScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <FlowDocument FontFamily="Microsoft YaHei, Segoe UI" FontSize="13" LineHeight="1.55" PagePadding="20,14,20,20">
+                        <Paragraph Style="{StaticResource H2}">Batch 基础（系统自带 cmd）</Paragraph>
+                        <Paragraph>echo 的内容即结果；InputVars 的变量直接用百分号包裹名字读取，如 %name%。注释用 rem，变量用 set 赋值，引用时也用百分号包裹。脚本头部已自动加 chcp 65001 保证中文输出为 UTF-8。</Paragraph>
+
+                        <Paragraph Style="{StaticResource H3}">1. 变量、注释与输出</Paragraph>
+                        <Paragraph Style="{StaticResource Code}">
+<Run xml:space="preserve">@echo off</Run>
+<LineBreak/>
+<Run xml:space="preserve">rem 单行注释；name 来自 InputVars</Run>
+<LineBreak/>
+<Run xml:space="preserve">set "a=10"</Run>
+<LineBreak/>
+<Run xml:space="preserve">echo 你好，%name%</Run>
+</Paragraph>
+
+                        <Paragraph Style="{StaticResource H3}">2. 数字运算与字符串</Paragraph>
+                        <Paragraph Style="{StaticResource Code}">
+<Run xml:space="preserve">set /a total=3+5*2      rem 整数运算</Run>
+<LineBreak/>
+<Run xml:space="preserve">echo %total%            rem 13</Run>
+<LineBreak/>
+<Run xml:space="preserve">echo %a:~0,3%           rem 取前 3 个字符</Run>
+</Paragraph>
+
+                        <Paragraph Style="{StaticResource H3}">3. 判断与循环</Paragraph>
+                        <Paragraph Style="{StaticResource Code}">
+<Run xml:space="preserve">if %n% GEQ 60 (echo 及格) else (echo 不及格)</Run>
+<LineBreak/>
+<Run xml:space="preserve">for /L %%i in (1,1,5) do echo 第%%i次</Run>
+<LineBreak/>
+<Run xml:space="preserve">for %%f in (*.txt) do echo %%f</Run>
+</Paragraph>
+                        <Paragraph>注意：for 循环里的变量在脚本中写两个百分号（如 %%i），命令行里才写一个。比较用 EQU / NEQ / LSS / LEQ / GTR / GEQ。退出码在 %ERRORLEVEL%。延时用 timeout /T 秒数 /NOBREAK。</Paragraph>
+
+                        <Paragraph Style="{StaticResource H3}">与中文相关的注意</Paragraph>
+                        <Paragraph>Batch 脚本正文尽量保持 ASCII（英文）；中文通过 InputVars 变量注入，配合脚本头的 chcp 65001 输出即为 UTF-8，不会乱码。复杂的中文文本处理建议用 PowerShell 或 Python。</Paragraph>
                     </FlowDocument>
                 </FlowDocumentScrollViewer>
             </TabItem>

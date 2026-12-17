@@ -32,8 +32,8 @@
             </MenuItem>
             <MenuItem Header="帮助">
                 <MenuItem Header="使用帮助" Click="HelpMenuItem_Click"/>
-                <MenuItem Header="编程语言基础教程（JS / C#）" Click="LanguageTutorialMenuItem_Click"
-                          ToolTip="独立窗口：JavaScript / C# 基础写法与 S7 地址示例"/>
+                <MenuItem Header="编程语言基础教程（JS / C# / 外部脚本）" Click="LanguageTutorialMenuItem_Click"
+                          ToolTip="独立窗口：JavaScript / C# / Python / PowerShell / VBScript / Batch 基础写法与 S7 地址示例"/>
                 <Separator/>
                 <MenuItem Header="恢复默认设置" Click="RestoreDefaultsMenuItem_Click"
                           ToolTip="恢复默认全局热键、内置示例脚本与使用说明文本"/>
@@ -205,6 +205,7 @@
                     <ComboBoxItem Content="常用文本片段"/>
                     <ComboBoxItem Content="表格焦点点击"/>
                     <ComboBoxItem Content="输入弹窗"/>
+                    <ComboBoxItem Content="外部脚本 (PS/VBS/BAT/Python)"/>
                     <ComboBoxItem Content="停止"/>
                 </ComboBox>
                 <Button x:Name="AddCommandButton" Content="添加命令" Click="AddCommandButton_Click"/>
@@ -348,13 +349,28 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                         <RowDefinition Height="140"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     <TextBlock Grid.Row="0" Text="脚本代码（表达式或 return 的值作为结果）" FontSize="11"
                                Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"
                                Margin="0,0,0,3"/>
-                    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,4">
+                    <StackPanel x:Name="ExternalPresetPanel" Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,4" Visibility="Collapsed">
+                        <TextBlock Text="语言预设：" FontSize="11" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                        <ComboBox x:Name="ExternalPresetBox" Width="112" Height="24" SelectionChanged="ExternalPresetBox_SelectionChanged"
+                                  ToolTip="顺序与 ExternalScriptPreset 枚举一致：Python / PowerShell / VBScript / Batch / Custom">
+                            <ComboBoxItem Content="Python"/>
+                            <ComboBoxItem Content="PowerShell"/>
+                            <ComboBoxItem Content="VBScript"/>
+                            <ComboBoxItem Content="Batch"/>
+                            <ComboBoxItem Content="Custom"/>
+                        </ComboBox>
+                        <TextBlock x:Name="ExternalPresetHint" FontSize="11" VerticalAlignment="Center" Margin="8,0,0,0"
+                                   Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"
+                                   TextWrapping="Wrap" MaxWidth="360"/>
+                    </StackPanel>
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,4">
                         <ComboBox x:Name="InlineTemplateBox" Width="108" Height="24" Margin="0,0,4,0"
                                   ToolTip="选择自定义模板，插入到当前光标位置"/>
                         <Button x:Name="ManageTemplatesButton" Content="模板管理" Height="24" Padding="6,2"
@@ -364,10 +380,10 @@
                                 Margin="4,0,0,0" Click="ExpandCodeButton_Click"
                                 ToolTip="在大窗口中编辑脚本块代码"/>
                     </StackPanel>
-                    <TextBox x:Name="CodeEditorBox" Grid.Row="2" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"
+                    <TextBox x:Name="CodeEditorBox" Grid.Row="3" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"
                              HorizontalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="13"
                              TextWrapping="NoWrap" TextChanged="CodeEditorBox_TextChanged"/>
-                    <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,4,0,0">
+                    <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="0,4,0,0">
                         <TextBlock Text="可用变量：" FontSize="11" VerticalAlignment="Center"/>
                         <TextBlock x:Name="CodeVarsHint" FontSize="11" Foreground="#FF1F4E79" TextWrapping="Wrap"
                                    MaxWidth="260" VerticalAlignment="Center"/>

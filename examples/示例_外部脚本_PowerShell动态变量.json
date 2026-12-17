@@ -1,0 +1,55 @@
+{
+  "name": "示例_外部脚本_PowerShell动态变量",
+  "isSelected": false,
+  "group": "示例",
+  "repeatCount": 1,
+  "commands": [
+    {
+      "type": "concat",
+      "name": "who",
+      "template": "张三",
+      "trimValues": false,
+      "id": "e1a2b3c4d5e6f7081920a1b2c3d4e601",
+      "enabled": true,
+      "label": "字符串变量 who：用“字符串拼接”赋值（变量赋值按算式求值，不适合纯文本）",
+      "comment": ""
+    },
+    {
+      "type": "setvar",
+      "name": "n",
+      "expression": "3",
+      "id": "e1a2b3c4d5e6f7081920a1b2c3d4e602",
+      "enabled": true,
+      "label": "数字变量 n=3",
+      "comment": ""
+    },
+    {
+      "type": "externalscript",
+      "preset": "PowerShell",
+      "interpreter": "powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File \"{script}\"",
+      "scriptExtension": ".ps1",
+      "scriptEncoding": "Utf8Bom",
+      "variableMode": "Environment",
+      "resultMode": "Stdout",
+      "code": "# who/n 注入为 $who、$n 与 $env:who、$env:n\n$total = 0\nfor ($i = 1; $i -le [int]$n; $i++) { $total += $i }\nWrite-Output (\"你好 \" + $who + \"，1..\" + $n + \" 的和=\" + $total)",
+      "inputVars": "who,n",
+      "outputVar": "psResult",
+      "timeoutMs": 5000,
+      "workingDirectory": "",
+      "id": "e1a2b3c4d5e6f7081920a1b2c3d4e603",
+      "enabled": true,
+      "label": "外部脚本(PowerShell)：传两个变量，循环求和后输出",
+      "comment": "标准输出即结果，写回 psResult；系统自带 PowerShell 5.1，无需安装"
+    },
+    {
+      "type": "text",
+      "value": "PowerShell 返回：{{psResult}}",
+      "method": "Unicode",
+      "trimVariables": true,
+      "id": "e1a2b3c4d5e6f7081920a1b2c3d4e604",
+      "enabled": true,
+      "label": "输出外部脚本结果",
+      "comment": ""
+    }
+  ]
+}

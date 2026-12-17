@@ -55,7 +55,7 @@
 
 【使用帮助】
 - 程序顶部菜单“帮助 → 使用帮助”可打开内置帮助窗口，包含快速上手、热键、编辑、变量表达式、命令参考与常见问题；无需外部文件。
-- 菜单“帮助 → 编程语言基础教程（JS / C#）”打开独立教程窗口：分“入门导览 / JavaScript 基础 / C# 基础 / S7 地址示例”四页，帮助不懂编程的用户从零学写代码（教程内容不放在使用帮助里）。
+- 菜单“帮助 → 编程语言基础教程（JS / C# / 外部脚本）”打开独立教程窗口：分“入门导览 / JavaScript 基础 / C# 基础 / S7 地址示例 / 外部脚本导览 / Python 基础 / PowerShell 基础 / VBScript 基础 / Batch 基础”多页，帮助不懂编程的用户从零学写代码（教程内容不放在使用帮助里）。
 - “帮助 → 关于键鼠精灵”查看版本信息；托盘右键菜单也有“使用帮助”入口。
 
 【快速上手】
@@ -211,6 +211,23 @@
 - 结果写入 OutputVar 后，在“文本”命令用 {{变量名}} 引用即可录入。
 - 安全：JS 走沙箱（不暴露系统 API，有语句数与超时上限）；C# 在独立进程执行，死循环可强制终止。C# 能力完整，请只运行自己编写、可信任的代码。
 - 示例脚本“示例_脚本块.json”演示两种语言的运算与字符串处理。
+
+【外部脚本（PowerShell / Python / VBScript / Batch）】
+- 用“外部脚本”命令可以把代码交给系统自带的 PowerShell / VBScript(cmd) 或本机安装的 Python 解释器执行，适合复用已有脚本、调用系统命令、读取注册表等场景。
+- 添加命令：命令下拉选“外部脚本 (PS/VBS/BAT/Python)”，选中后右侧属性面板下方出现语言预设下拉和代码编辑框；切换预设会自动填好解释器命令、扩展名、编码和一段示例代码，之后都可以在属性面板里手动改。点“放大编辑”可在大窗口中写代码，“插入常用模板”下拉框会按当前预设列出该语言的 11~12 个实用片段（输出、变量注入、数字转换、字符串、判断、循环、vars.json、JSON、结果文件、文件读写、延时、异常处理），选中即插入光标处；自定义模板也能按语言名（Python / PowerShell / VBScript / Batch / 全部）过滤显示。
+- 零基础请看菜单“帮助 → 编程语言基础教程（JS / C# / 外部脚本）”，里面有“外部脚本导览”及 Python / PowerShell / VBScript / Batch 四种语言的基础语法页（变量、转换、判断、循环、字符串、结果与编码注意）。
+- 四种预设：
+  1) PowerShell：用系统自带 Windows PowerShell 5.1，解释器为 powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File "{script}"，编码 Utf8Bom，无需额外安装。变量用 $env:变量名 或 $变量名 读取，输出用 Write-Output。
+  2) Python：解释器为 python "{script}"，编码 Utf8，需本机安装 Python 并加入 PATH；若用 py 启动器，把解释器改成 py -3 "{script}"。变量用 os.environ["变量名"] 读取，输出用 print(...)。
+  3) VBScript：用系统自带 cscript.exe //Nologo "{script}"，编码 Utf16Le（支持中文）。变量用 WScript.Shell.ExpandEnvironmentStrings("%变量名%") 读取，输出用 WScript.Echo。
+  4) Batch：用系统自带 cmd.exe /Q /C "{script}"，编码 Utf8（脚本头部自动加 chcp 65001 保证中文输出不乱码）。变量直接用 %变量名%，输出用 echo。
+  5) Custom：完全自定义解释器命令、扩展名、编码与结果模式，不做任何变量注入，自行从环境变量取值并写结果文件。
+- 属性：Preset（预设）、Interpreter（解释器命令，支持 {script} / {vars} / {result} 占位符；不写 {script} 时脚本路径自动作为最后一个参数）、ScriptExtension（扩展名）、ScriptEncoding（Utf8 / Utf8Bom / Utf16Le）、VariableMode（Environment 环境变量注入 / JsonFile）、ResultMode（Stdout 标准输出作为结果 / ResultFile 结果文件）、Code（代码正文）、InputVars（要注入的变量名，逗号分隔）、OutputVar（结果写回变量名）、TimeoutMs（超时毫秒，超时强制结束整棵进程树）、WorkingDirectory（工作目录，留空用系统临时目录）。
+- 变量注入：InputVars 里列出的变量会写入同名环境变量，并额外生成 vars.json（路径在 QM_VARS_FILE）；Python/PowerShell/VBScript 预设还会在代码开头注入同名脚本变量，代码里直接用变量名即可（不用写 {{变量名}}）。变量名须为合法标识符（字母或下划线开头，只含字母数字下划线）。
+- 结果获取：ResultMode=Stdout 时，脚本的标准输出（去掉末尾换行）写入 OutputVar；ResultMode=ResultFile 时，读取 QM_RESULT_FILE 指向的文件内容作为结果。之后用“文本”命令 {{变量名}} 引用即可录入。
+- 安全：外部脚本在独立进程执行，退出码非 0 会在运行日志里显示错误，死循环可强杀；外部脚本拥有当前用户的完整权限，请只运行自己编写、可信任的代码。程序退出时会强制结束所有仍在运行的外部脚本进程。
+- 依赖：PowerShell / VBScript / Batch 用 Windows 自带解释器，开箱即用；Python 预设需自行安装 Python（示例中已注明如何改用 py 启动器）。
+- 示例脚本：“示例_外部脚本_PowerShell动态变量.json”演示变量传参与循环求和；“示例_外部脚本_Python列表处理.json”演示字符串拆分与统计；“示例_外部脚本_VBScript与Batch.json”演示两种 Windows 自带脚本读取同一变量。
 
 【内存与性能】
 - 脚本默认在独立子进程执行：卡死可强杀、不拖垮主界面；脚本结束子进程自动退出，不常驻。

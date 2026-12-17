@@ -1,0 +1,64 @@
+{
+  "name": "示例_外部脚本_VBScript与Batch",
+  "isSelected": false,
+  "group": "示例",
+  "repeatCount": 1,
+  "commands": [
+    {
+      "type": "concat",
+      "name": "city",
+      "template": "苏州",
+      "trimValues": false,
+      "id": "e1a2b3c4d5e6f7081920a1b2c3d4e621",
+      "enabled": true,
+      "label": "准备变量 city，供两段外部脚本读取",
+      "comment": ""
+    },
+    {
+      "type": "externalscript",
+      "preset": "VBScript",
+      "interpreter": "cscript.exe //Nologo \"{script}\"",
+      "scriptExtension": ".vbs",
+      "scriptEncoding": "Utf16Le",
+      "variableMode": "Environment",
+      "resultMode": "Stdout",
+      "code": "WScript.Echo \"VBS:\" & city",
+      "inputVars": "city",
+      "outputVar": "vbsResult",
+      "timeoutMs": 5000,
+      "workingDirectory": "",
+      "id": "e1a2b3c4d5e6f7081920a1b2c3d4e622",
+      "enabled": true,
+      "label": "外部脚本(VBScript)：读取 city 并输出（系统自带 cscript）",
+      "comment": "脚本以 UTF-16LE 保存；输出按系统 ANSI 代码页解码，中文正常"
+    },
+    {
+      "type": "externalscript",
+      "preset": "Batch",
+      "interpreter": "cmd.exe /Q /C \"{script}\"",
+      "scriptExtension": ".bat",
+      "scriptEncoding": "Utf8",
+      "variableMode": "Environment",
+      "resultMode": "Stdout",
+      "code": "echo BAT:%city%",
+      "inputVars": "city",
+      "outputVar": "batResult",
+      "timeoutMs": 5000,
+      "workingDirectory": "",
+      "id": "e1a2b3c4d5e6f7081920a1b2c3d4e623",
+      "enabled": true,
+      "label": "外部脚本(Batch)：读取 city 环境变量并输出",
+      "comment": "脚本正文保持 ASCII；中文通过变量注入，前置 chcp 65001 保证输出 UTF-8"
+    },
+    {
+      "type": "text",
+      "value": "VBS：{{vbsResult}}\nBAT：{{batResult}}",
+      "method": "Unicode",
+      "trimVariables": true,
+      "id": "e1a2b3c4d5e6f7081920a1b2c3d4e624",
+      "enabled": true,
+      "label": "输出两段外部脚本的结果",
+      "comment": ""
+    }
+  ]
+}

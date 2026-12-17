@@ -1,0 +1,46 @@
+{
+  "name": "示例_外部脚本_Python列表处理",
+  "isSelected": false,
+  "group": "示例",
+  "repeatCount": 1,
+  "commands": [
+    {
+      "type": "concat",
+      "name": "csv",
+      "template": "苹果,香蕉,橘子",
+      "trimValues": false,
+      "id": "e1a2b3c4d5e6f7081920a1b2c3d4e611",
+      "enabled": true,
+      "label": "准备逗号分隔的字符串变量 csv",
+      "comment": ""
+    },
+    {
+      "type": "externalscript",
+      "preset": "Python",
+      "interpreter": "python \"{script}\"",
+      "scriptExtension": ".py",
+      "scriptEncoding": "Utf8",
+      "variableMode": "Environment",
+      "resultMode": "Stdout",
+      "code": "items = [s for s in csv.split(',') if s.strip()]\nprint('共 %d 种：%s' % (len(items), '/'.join(items)))",
+      "inputVars": "csv",
+      "outputVar": "pyResult",
+      "timeoutMs": 5000,
+      "workingDirectory": "",
+      "id": "e1a2b3c4d5e6f7081920a1b2c3d4e612",
+      "enabled": true,
+      "label": "外部脚本(Python)：拆分字符串为列表并统计个数",
+      "comment": "需本机安装 Python 并加入 PATH；用 py 启动器时把解释器改成 py -3 \"{script}\""
+    },
+    {
+      "type": "text",
+      "value": "Python 返回：{{pyResult}}",
+      "method": "Unicode",
+      "trimVariables": true,
+      "id": "e1a2b3c4d5e6f7081920a1b2c3d4e613",
+      "enabled": true,
+      "label": "输出 Python 脚本结果",
+      "comment": ""
+    }
+  ]
+}

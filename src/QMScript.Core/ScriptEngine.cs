@@ -110,6 +110,7 @@ public sealed class ScriptEngine
     private readonly IUserInput? _userInput;
     private readonly Dictionary<string, string> _variables = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<ScriptLanguage, IScriptBlockRunner> _runners;
+    private readonly IExternalScriptRunner _externalRunner;
     private int _executed;
     private string _scriptName = "";
     private int _round;
@@ -119,7 +120,8 @@ public sealed class ScriptEngine
         IRunProgress? progress = null, IEnumerable<IScriptBlockRunner>? runners = null,
         IFocusLocator? focusLocator = null, IWindowManager? windowManager = null,
         IColorProbe? colorProbe = null, ITextSnippetProvider? textSnippetProvider = null,
-        IGridCellLocator? gridCellLocator = null, IUserInput? userInput = null)
+        IGridCellLocator? gridCellLocator = null, IUserInput? userInput = null,
+        IExternalScriptRunner? externalRunner = null)
     {
         _injector = injector;
         _probe = probe;
@@ -136,6 +138,7 @@ public sealed class ScriptEngine
             new JavaScriptScriptRunner(),
             new CSharpScriptRunner()
         }).ToDictionary(r => r.Language);
+        _externalRunner = externalRunner ?? new ExternalScriptRunner();
     }
 
     public async Task<RunResult> RunAsync(ScriptDocument document, CancellationToken cancellationToken)
@@ -350,6 +353,9 @@ public sealed class ScriptEngine
                 break;
             case ScriptBlockCommand block:
                 RunScriptBlock(block, ct);
+                break;
+            case ExternalScriptCommand externalBlock:
+                RunExternalScript(externalBlock, ct);
                 break;
             case LoopCommand loop:
             {
@@ -860,6 +866,21 @@ public sealed class ScriptEngine
         catch (Exception ex)
         {
             _logger.Log($"脚本块（{block.Language}）执行失败：{ex.Message}");
+        }
+    }
+
+    private void RunExternalScript(ExternalScriptCommand block, CancellationToken ct)
+    {
+        try
+        {
+            string result = _externalRunner.Run(block, _variables, ct);
+            _variables[block.OutputVar] = result;
+            _logger.Log($"外部脚本（{block.Preset}）→ {block.OutputVar} = \"{Truncate(result)}\"");
+        }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception ex)
+        {
+            _logger.Log($"外部脚本（{block.Preset}）执行失败：{ex.Message}");
         }
     }
 
