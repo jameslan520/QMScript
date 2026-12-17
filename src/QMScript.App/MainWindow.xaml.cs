@@ -258,6 +258,27 @@ public partial class MainWindow : Window, IRunProgress
         }
     }
 
+    private void OpenDataDirMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            string dataDir = AppPaths.DataDir;
+            Directory.CreateDirectory(dataDir);
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "explorer.exe",
+                Arguments = $"\"{dataDir}\"",
+                UseShellExecute = true
+            });
+            SetStatus($"已打开数据目录：{dataDir}");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"打开数据目录失败：{ex.Message}", "键鼠精灵",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
     private void ExitMenuItem_Click(object sender, RoutedEventArgs e) => ExitFromTray();
 
     private void ColorPicker_InsertRequested(GetColorCommand command)

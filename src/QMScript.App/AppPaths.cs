@@ -35,6 +35,9 @@ public static class AppPaths
         ? Path.Combine(root, "Data")
         : AppDataRoot;
 
+    /// <summary>数据根目录（绿色版为程序目录 Data，安装版为 %AppData%\QMScript）。</summary>
+    public static string DataDir => DataRoot;
+
     public static string ScriptsDir => Path.Combine(DataRoot, "Scripts");
 
     /// <summary>截图保存目录（绿色版随程序，安装版在 AppData）。</summary>
