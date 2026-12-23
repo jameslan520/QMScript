@@ -62,8 +62,8 @@ public partial class MainWindow : Window, IRunProgress
     private const string FilterChecked = "已勾选";
     private const string FilterUnchecked = "未勾选";
     private readonly ObservableCollection<ScriptDocument> _scripts = new();
-    // 每个脚本上次成功写入磁盘的 JSON 快照：SaveScripts 仅在内容真正变化时才写盘（增量脏检查），
-    // 避免勾选/改组/编辑等高频自动保存反复重写全部文件、加速磁盘老化。
+    // 每个脚本上次从磁盘载入或写入的规范 JSON 快照：既是增量写盘依据，
+    // 也是判断“哪些脚本有未保存修改”的基准；编辑操作只改内存，不写盘。
     private readonly Dictionary<ScriptDocument, string> _lastSavedJson = new();
     private readonly ObservableCollection<object> _scriptRows = new();
     private readonly HashSet<string> _collapsedGroups = new(StringComparer.OrdinalIgnoreCase);
@@ -569,7 +569,7 @@ public partial class MainWindow : Window, IRunProgress
         _recorder.MarkStop(_settings.RecordHotkey.Split('+', StringSplitOptions.TrimEntries));
         var document = _recorder.Stop();
         _scripts.Add(document);
-        SaveScripts();
+        SaveScript(document);
         ScriptList.SelectedItem = document;
         Show();
         Activate();
@@ -586,7 +586,6 @@ public partial class MainWindow : Window, IRunProgress
             return;
         }
         _current.RepeatCount = repeat;
-        SaveScripts();
     }
 
     private async Task RunCheckedScriptsAsync()
@@ -772,7 +771,7 @@ public partial class MainWindow : Window, IRunProgress
         }
         if (_scripts.Count == 0)
         {
-            _scripts.Add(new ScriptDocument
+            var defaultDoc = new ScriptDocument
             {
                 Name = "示例：批量录入",
                 Group = ExampleGroup,
@@ -794,8 +793,9 @@ public partial class MainWindow : Window, IRunProgress
                         }
                     }
                 }
-            });
-            SaveScripts();
+            };
+            _scripts.Add(defaultDoc);
+            SaveScript(defaultDoc);
         }
         RefreshGroupBox();
     }
@@ -866,22 +866,82 @@ public partial class MainWindow : Window, IRunProgress
     }
 
     /// <summary>
-    /// 增量保存：仅当脚本内容与上次写入的快照不同时才写盘。
-    /// 消除勾选、改分组、编辑等高频自动保存对全部文件的无谓重写。
+    /// 只保存指定脚本，且仅当其序列化内容与上次载入/保存快照不同时才写盘。
+    /// 新建、复制、重命名、导入等一次性文档操作调用本方法，避免连带保存其他脚本的未保存改动。
+    /// 返回是否真正写盘。
     /// </summary>
-    private void SaveScripts()
+    private bool SaveScript(ScriptDocument script)
     {
+        string fileName = ResolveScriptFile(script);
+        string json = ScriptSerializer.ToJson(script);
+        if (_lastSavedJson.TryGetValue(script, out string? prev) &&
+            string.Equals(prev, json, StringComparison.Ordinal) &&
+            File.Exists(Path.Combine(_scriptsDir, fileName)))
+            return false; // 内容未变且文件仍在 → 跳过写入
+        File.WriteAllText(Path.Combine(_scriptsDir, fileName), json);
+        _lastSavedJson[script] = json;
+        return true;
+    }
+
+    /// <summary>保存所有内容相对快照已变化的脚本（用户点“保存”或确认保存时调用）。</summary>
+    private int SaveScripts()
+    {
+        int count = 0;
+        foreach (var script in _scripts)
+            if (SaveScript(script)) count++;
+        return count;
+    }
+
+    /// <summary>返回内容相对上次载入/保存快照已变化的脚本名列表。</summary>
+    private List<string> DirtyScriptNames()
+    {
+        var names = new List<string>();
         foreach (var script in _scripts)
         {
-            string fileName = ResolveScriptFile(script);
+            if (!_lastSavedJson.TryGetValue(script, out string? prev)) continue;
             string json = ScriptSerializer.ToJson(script);
-            if (_lastSavedJson.TryGetValue(script, out string? prev) &&
-                string.Equals(prev, json, StringComparison.Ordinal) &&
-                File.Exists(Path.Combine(_scriptsDir, fileName)))
-                continue; // 内容未变且文件仍在 → 跳过写入
-            File.WriteAllText(Path.Combine(_scriptsDir, fileName), json);
-            _lastSavedJson[script] = json;
+            if (!string.Equals(prev, json, StringComparison.Ordinal))
+                names.Add(script.Name);
         }
+        return names;
+    }
+
+    /// <summary>
+    /// 收起到托盘 / 退出前列出未保存的脚本并询问是否保存。
+    /// 返回 false 表示取消本次收起/退出；选“否”时保留内存改动且不写盘。
+    /// 不设 MessageBoxOwner：主窗口隐藏时避免把隐藏窗口重新显示出来。
+    /// </summary>
+    private bool ConfirmUnsavedScripts()
+    {
+        // 若 JSON 编辑区有尚未应用的文本，先应用到内存再判断脏状态（不写盘）
+        if (EditorTabs.SelectedIndex == 1 && !ApplyJson(false))
+        {
+            MessageBox.Show("JSON 编辑区内容格式不正确，请修正后再收起或退出。",
+                "无法应用 JSON", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return false;
+        }
+        var dirty = DirtyScriptNames();
+        if (dirty.Count == 0) return true;
+
+        var text = new System.Text.StringBuilder();
+        text.Append($"以下 {dirty.Count} 个脚本有未保存的修改：\n");
+        for (int i = 0; i < dirty.Count; i++)
+        {
+            if (i >= 8)
+            {
+                text.Append($"  … 等共 {dirty.Count} 个\n");
+                break;
+            }
+            text.Append($"  • {dirty[i]}\n");
+        }
+        text.Append("\n是否保存这些修改？\n是：保存后继续\n否：不保存，直接继续\n取消：返回程序");
+        var answer = MessageBox.Show(text.ToString(), "有未保存的脚本",
+            MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+        if (answer == MessageBoxResult.Yes)
+        {
+            return true;
+        }
+        return answer == MessageBoxResult.No;
     }
 
     private void RefreshTree()
@@ -1049,7 +1109,6 @@ public partial class MainWindow : Window, IRunProgress
         foreach (var item in CommandItems())
             if (item.Tag is ScriptCommand c) item.Header = Describe(c);
         RefreshJson();
-        SaveScripts();
         PropertyGrid.Refresh();
         SetStatus(oldCode == ext.Code
             ? $"已切换外部脚本预设：{preset}"
@@ -1159,7 +1218,6 @@ public partial class MainWindow : Window, IRunProgress
         foreach (var treeItem in CommandItems())
             if (treeItem.Tag is ScriptCommand c) treeItem.Header = Describe(c);
         RefreshJson();
-        SaveScripts();
         SetStatus($"已选择文本片段：{snippet.Category}/{snippet.Name}（内容已写入脚本快照）。");
     }
 
@@ -1192,7 +1250,6 @@ public partial class MainWindow : Window, IRunProgress
         if (command is ExternalScriptCommand extCommand) SyncCodeEditor(null, extCommand);
         if (command is TextSnippetCommand snippet) SyncSnippetPicker(snippet);
         RefreshJson();
-        SaveScripts();
         string property = e.ChangedItem?.PropertyDescriptor?.Name ?? "属性";
         SetStatus($"已修改命令属性 {property}：{Describe(command)}");
     }
@@ -1271,22 +1328,25 @@ public partial class MainWindow : Window, IRunProgress
         JsonEditor.Text = _current == null ? "" : ScriptSerializer.ToJson(_current);
     }
 
-    private void ApplyJson(bool notify = true)
+    private bool ApplyJson(bool notify = true)
     {
-        if (_current == null) return;
+        if (_current == null) return true;
         var parsed = ScriptSerializer.FromJson(JsonEditor.Text);
         if (parsed == null)
         {
             if (notify) MessageBox.Show("JSON 格式不正确，请检查后重试。", "无法应用", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
+            return false;
         }
         _suppressSync = true;
-        _current.Name = parsed.Name;
-        _current.Commands = parsed.Commands;
-        RefreshTree();
-        SaveScripts();
-        _suppressSync = false;
+        try
+        {
+            _current.Name = parsed.Name;
+            _current.Commands = parsed.Commands;
+            RefreshTree();
+        }
+        finally { _suppressSync = false; }
         if (notify) SetStatus("文本编辑内容已应用到当前脚本。");
+        return true;
     }
 
     private ScriptCommand CreateCommand() => CommandKindBox.SelectedIndex switch
@@ -1805,7 +1865,6 @@ public partial class MainWindow : Window, IRunProgress
             command.Label = box.Text.Trim();
             item.Header = Describe(command);
             RefreshJson();
-            SaveScripts();
             SetStatus($"命令名称已修改为：{Describe(command)}");
         }
         box.KeyDown += (_, args) =>
@@ -1918,15 +1977,16 @@ public partial class MainWindow : Window, IRunProgress
     private void MoveScriptsToGroup(IEnumerable<ScriptDocument> scripts, string group)
     {
         if (string.IsNullOrWhiteSpace(group)) return;
-        int moved = 0;
+        var movedScripts = new List<ScriptDocument>();
         foreach (var script in scripts.ToList())
         {
             if (string.Equals(script.Group, group, StringComparison.Ordinal)) continue;
             script.Group = group;
-            moved++;
+            movedScripts.Add(script);
         }
-        if (moved == 0) return;
-        SaveScripts();
+        if (movedScripts.Count == 0) return;
+        foreach (var script in movedScripts) SaveScript(script);
+        int moved = movedScripts.Count;
         RefreshGroupBox();
         SetStatus($"已将 {moved} 个脚本移到分组“{group}”。");
     }
@@ -2001,7 +2061,7 @@ public partial class MainWindow : Window, IRunProgress
         copy.Name = name;
         copy.IsSelected = false;
         _scripts.Add(copy);
-        SaveScripts();
+        SaveScript(copy);
         RefreshScriptList();
         ScriptList.SelectedItem = copy;
         SetStatus($"已创建副本：{copy.Name}");
@@ -2029,19 +2089,28 @@ public partial class MainWindow : Window, IRunProgress
         var dialog = new GroupManagerWindow(_settings.ScriptGroups, counts) { Owner = this };
         if (dialog.ShowDialog() != true) return;
 
+        var changedScripts = new List<ScriptDocument>();
         foreach (var pair in dialog.Renames)
         {
             foreach (var script in _scripts)
-                if (string.Equals(script.Group, pair.Key, StringComparison.Ordinal)) script.Group = pair.Value;
+                if (string.Equals(script.Group, pair.Key, StringComparison.Ordinal))
+                {
+                    script.Group = pair.Value;
+                    changedScripts.Add(script);
+                }
         }
         foreach (string deleted in dialog.Deleted)
         {
             foreach (var script in _scripts)
-                if (string.Equals(script.Group, deleted, StringComparison.Ordinal)) script.Group = Ungrouped;
+                if (string.Equals(script.Group, deleted, StringComparison.Ordinal))
+                {
+                    script.Group = Ungrouped;
+                    changedScripts.Add(script);
+                }
         }
         _settings.ScriptGroups = dialog.Groups;
         _settings.Save();
-        SaveScripts();
+        foreach (var script in changedScripts.Distinct()) SaveScript(script);
         RefreshGroupBox();
         SetStatus($"分组已更新：{dialog.Groups.Count} 个自定义分组。");
     }
@@ -2074,7 +2143,6 @@ public partial class MainWindow : Window, IRunProgress
             if (check.DataContext is ScriptDocument doc)
             {
                 doc.IsSelected = check.IsChecked == true;
-                SaveScripts();
                 RefreshListIfCheckingFilter();
                 SetStatus($"脚本“{doc.Name}”已{(doc.IsSelected ? "勾选" : "取消勾选")}。");
             }
@@ -2096,7 +2164,6 @@ public partial class MainWindow : Window, IRunProgress
     private void CheckAllScripts_Click(object sender, RoutedEventArgs e)
     {
         foreach (var s in _scripts) s.IsSelected = true;
-        SaveScripts();
         RefreshScriptList();
         SetStatus($"已勾选全部 {_scripts.Count} 个脚本。");
     }
@@ -2104,7 +2171,6 @@ public partial class MainWindow : Window, IRunProgress
     private void UncheckAllScripts_Click(object sender, RoutedEventArgs e)
     {
         foreach (var s in _scripts) s.IsSelected = false;
-        SaveScripts();
         RefreshScriptList();
         SetStatus("已取消全部脚本的勾选。");
     }
@@ -2112,7 +2178,6 @@ public partial class MainWindow : Window, IRunProgress
     private void InvertCheckScripts_Click(object sender, RoutedEventArgs e)
     {
         foreach (var s in _scripts) s.IsSelected = !s.IsSelected;
-        SaveScripts();
         RefreshScriptList();
         SetStatus($"已反选勾选，当前勾选 {_scripts.Count(s => s.IsSelected)} 个。");
     }
@@ -2121,7 +2186,6 @@ public partial class MainWindow : Window, IRunProgress
     {
         var scripts = SelectedScripts();
         foreach (var s in scripts) s.IsSelected = true;
-        SaveScripts();
         RefreshScriptList();
         SetStatus($"已勾选选中的 {scripts.Count} 个脚本。");
     }
@@ -2130,7 +2194,6 @@ public partial class MainWindow : Window, IRunProgress
     {
         var scripts = SelectedScripts();
         foreach (var s in scripts) s.IsSelected = false;
-        SaveScripts();
         RefreshScriptList();
         SetStatus($"已取消勾选选中的 {scripts.Count} 个脚本。");
     }
@@ -2163,7 +2226,6 @@ public partial class MainWindow : Window, IRunProgress
             CodeEditorBox.Text = dialog.Code;
             _syncingCode = false;
             RefreshJson();
-            SaveScripts();
             SetStatus($"脚本块代码已更新（{dialog.Code.Length} 字符）。");
             return;
         }
@@ -2185,7 +2247,6 @@ public partial class MainWindow : Window, IRunProgress
             CodeEditorBox.Text = dialog.Code;
             _syncingCode = false;
             RefreshJson();
-            SaveScripts();
             SetStatus($"外部脚本代码已更新（{dialog.Code.Length} 字符）。");
         }
     }
@@ -2195,7 +2256,7 @@ public partial class MainWindow : Window, IRunProgress
         string group = ScriptGroupBox.SelectedItem as string ?? Ungrouped;
         var doc = new ScriptDocument { Name = $"新脚本 {_scripts.Count + 1}", Group = group };
         _scripts.Add(doc);
-        SaveScripts();
+        SaveScript(doc);
         RefreshScriptList();
         ScriptList.SelectedItem = doc;
         SetStatus($"已创建脚本：{doc.Name}");
@@ -2248,7 +2309,7 @@ public partial class MainWindow : Window, IRunProgress
         script.Name = newName;
         script.SourceFile = newFileName;
         _lastSavedJson.Remove(script); // 文件已改名/路径变化，强制按新名字写回新文件
-        SaveScripts();
+        SaveScript(script);
         RefreshScriptList();
         if (ReferenceEquals(script, _current)) RefreshJson();
         string fileNameNote = string.Equals(Path.GetFileNameWithoutExtension(newFileName), newName, StringComparison.Ordinal)
@@ -2333,7 +2394,7 @@ public partial class MainWindow : Window, IRunProgress
         doc.IsSelected = false;
         doc.Group = Ungrouped;
         _scripts.Add(doc);
-        SaveScripts();
+        SaveScript(doc);
         RefreshScriptList();
         ScriptList.SelectedItem = doc;
         SetStatus($"已粘贴脚本：{doc.Name}（{doc.Commands.Count} 条命令）。");
@@ -2436,6 +2497,7 @@ public partial class MainWindow : Window, IRunProgress
         bool replace = answer == MessageBoxResult.Yes;
 
         int added = 0, replaced = 0, skipped = 0;
+        var imported = new List<ScriptDocument>();
         foreach (var bundle in bundles)
         {
             foreach (var src in bundle.Scripts)
@@ -2448,11 +2510,13 @@ public partial class MainWindow : Window, IRunProgress
                     existing.IsSelected = src.IsSelected;
                     existing.RepeatCount = src.RepeatCount;
                     existing.Commands = src.Commands;
+                    imported.Add(existing);
                     replaced++;
                 }
                 else
                 {
                     _scripts.Add(src);
+                    imported.Add(src);
                     added++;
                 }
             }
@@ -2461,7 +2525,7 @@ public partial class MainWindow : Window, IRunProgress
                     _settings.ScriptGroups.Add(g);
         }
 
-        SaveScripts();
+        foreach (var script in imported) SaveScript(script);
         _settings.Save();
         RefreshGroupBox();
         RefreshScriptList();
@@ -2847,10 +2911,11 @@ public partial class MainWindow : Window, IRunProgress
         if (!_exiting)
         {
             // 点主窗口 × 只收起到托盘：保留托盘图标、全局热键与脚本运行状态。
+            // 不直接写盘，先列出未保存修改的脚本由用户决定是否保存。
             e.Cancel = true;
+            if (!ConfirmUnsavedScripts()) return;
             Hide();
             _tracker?.Refresh();
-            SaveScripts();
             SetStatus("主窗口已收起到托盘；全局热键仍可使用。双击托盘图标或右键选择“显示 / 隐藏窗口”可重新打开，右键“退出”可彻底退出。");
             return;
         }
@@ -2861,6 +2926,7 @@ public partial class MainWindow : Window, IRunProgress
     private void ExitFromTray()
     {
         if (_exiting) return;
+        if (!ConfirmUnsavedScripts()) return;
         _exiting = true;
         _runCts?.Cancel();
         Close();
@@ -2902,6 +2968,5 @@ public partial class MainWindow : Window, IRunProgress
         _hotkeys?.Dispose();
         _recorder.Dispose();
         _tray?.Dispose();
-        SaveScripts();
     }
 }

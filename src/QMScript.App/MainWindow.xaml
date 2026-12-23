@@ -63,7 +63,7 @@
                 <Button x:Name="ImportScriptsButton" Content="批量导入" MinWidth="64" Margin="0,0,4,4" Click="ImportScriptsButton_Click"
                         ToolTip="从一个或多个导出的 JSON 文件批量导入脚本及分组"/>
                 <Button x:Name="SaveButton" Content="保存" MinWidth="52" Margin="0,0,4,4" Click="SaveButton_Click"
-                        ToolTip="保存当前脚本（脚本自动保存到数据目录，绿色版为程序目录 Data 文件夹）"/>
+                        ToolTip="保存所有已修改的脚本到数据目录（绿色版为程序目录 Data 文件夹）"/>
                 <Button x:Name="RefreshScriptsButton" Content="刷新" MinWidth="52" Margin="0,0,4,4" Click="RefreshScriptsButton_Click"
                         ToolTip="重新读取脚本目录，显示外部新增的脚本文件"/>
                 <Button x:Name="ManageGroupsButton" Content="分组管理" MinWidth="72" Margin="0,0,4,4" Click="ManageGroupsButton_Click"
