@@ -425,7 +425,7 @@ public partial class MainWindow : Window, IRunProgress
         return SystemIcons.Application;
     }
 
-    private void ApplyHotkeys()
+    private void ApplyHotkeys(bool syncSlots = true)
     {
         if (_hotkeys == null) return;
         var combos = new Dictionary<int, string>
@@ -444,7 +444,7 @@ public partial class MainWindow : Window, IRunProgress
             [HotkeyHttpServer] = _settings.HttpServerHotkey
         };
         var failed = _hotkeys.RegisterAll(combos);
-        RefreshHotkeySlotsFromSettings();
+        if (syncSlots) RefreshHotkeySlotsFromSettings();
         HotkeyHintText.Text = BuildHotkeyHint();
         var failedIds = failed.Keys.ToHashSet();
         foreach (var slot in _hotkeySlots)
@@ -628,6 +628,8 @@ public partial class MainWindow : Window, IRunProgress
         Hide();
         _statusWindow = new RunStatusWindow(StopRun);
         _statusWindow.Show();
+        // 锁定本次运行的目标窗口：弹窗期间以它为准恢复前台与焦点
+        ScriptDialogFocus.BeginRun(target, this, _statusWindow);
         SetRunBadge(true, $"运行中 0/{_runTotal}");
         if (_tray != null)
         {
@@ -654,9 +656,14 @@ public partial class MainWindow : Window, IRunProgress
                     }),
                     (title, prompt, def) => Dispatcher.Invoke(() =>
                     {
-                        var dlg = new ScriptInputWindow(title, prompt, def) { Owner = this };
-                        dlg.ShowDialog();
-                        return dlg.ResultValue;
+                        // 不设 Owner：主窗口已隐藏，避免模态框关闭时被重新显示/置前；
+                        // 关闭后的前台与焦点还原由 ScriptDialogFocus 统一处理。
+                        return ScriptDialogFocus.Show(() =>
+                        {
+                            var dlg = new ScriptInputWindow(title, prompt, def);
+                            dlg.ShowDialog();
+                            return dlg.ResultValue;
+                        });
                     }),
                     _runCts.Token).ConfigureAwait(true);
                 SetStatus(anyFailure
@@ -688,6 +695,7 @@ public partial class MainWindow : Window, IRunProgress
         }
         finally
         {
+            ScriptDialogFocus.EndRun();
             _statusWindow?.Close();
             _statusWindow = null;
             _runnerClient?.Stop();
@@ -1246,12 +1254,16 @@ public partial class MainWindow : Window, IRunProgress
             GetColorCommand g => $"取色 {(g.UseCursor ? "当前光标" : $"({g.X},{g.Y})")} [{g.Format}] → {g.OutputVar}",
             PasswordCommand p => $"密码 ×{p.Count} 长度{p.Length} [{p.CharKinds}] → {p.OutputVar}",
             TextSnippetCommand s => $"片段 {s.Category}/{s.SnippetName} [{s.Method}]",
-            InputCommand input => $"输入→{input.OutputVar} 提示\"{input.Prompt}\" 默认\"{input.DefaultValue}\"",
+            InputCommand input => $"输入→{input.OutputVar} 提示\"{InlineText(input.Prompt)}\" 默认\"{InlineText(input.DefaultValue)}\"",
             StopCommand => "停止",
             _ => command.GetType().Name
         };
         return string.IsNullOrWhiteSpace(command.Label) ? detail : $"{command.Label} · {detail}";
     }
+
+    /// <summary>命令列表头部只能显示单行：把多行文本里的换行折成箭头标记。</summary>
+    private static string InlineText(string? text) =>
+        (text ?? "").Replace("\r\n", " ⏎ ").Replace('\r', ' ').Replace('\n', ' ');
 
     private void RefreshJson()
     {
@@ -2194,13 +2206,85 @@ public partial class MainWindow : Window, IRunProgress
         string oldName = script.Name;
         var dialog = new RenameDialog(oldName) { Owner = this };
         if (dialog.ShowDialog() != true) return;
-        // 文件名与显示名解耦：SourceFile 保持不变，改名只改 Name、原地写回，
-        // 不再“删旧文件+建新文件”，从根上杜绝改名产生的孤儿文件。
-        script.Name = dialog.ScriptName;
+        string newName = dialog.ScriptName;
+        if (string.Equals(newName, oldName, StringComparison.Ordinal))
+        {
+            SetStatus($"脚本名称未变化：{oldName}");
+            return;
+        }
+
+        string oldFile = script.SourceFile ?? "";
+        string oldPath = string.IsNullOrWhiteSpace(oldFile) ? "" : Path.Combine(_scriptsDir, oldFile);
+        string newFileName = AllocateRenamedScriptFile(newName, oldFile);
+        string newPath = Path.Combine(_scriptsDir, newFileName);
+
+        // 先把旧文件改名到新文件名（保留原数据），再让 SaveScripts 把新名字写回同一个文件，
+        // 避免“删旧建新”或改名后磁盘残留旧文件名。
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(oldFile) && File.Exists(oldPath) &&
+                !string.Equals(oldFile, newFileName, StringComparison.Ordinal))
+            {
+                if (string.Equals(oldFile, newFileName, StringComparison.OrdinalIgnoreCase))
+                {
+                    // 仅大小写不同：经临时文件名两步移动，兼容 Windows 文件系统
+                    string tempPath = newPath + ".renaming";
+                    File.Move(oldPath, tempPath);
+                    File.Move(tempPath, newPath);
+                }
+                else
+                {
+                    File.Move(oldPath, newPath);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("重命名脚本文件失败：" + ex.Message, "重命名失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+            SetStatus($"重命名脚本失败，名称保持不变：{oldName}");
+            return;
+        }
+
+        script.Name = newName;
+        script.SourceFile = newFileName;
+        _lastSavedJson.Remove(script); // 文件已改名/路径变化，强制按新名字写回新文件
         SaveScripts();
         RefreshScriptList();
         if (ReferenceEquals(script, _current)) RefreshJson();
-        SetStatus($"脚本已重命名为：{script.Name}");
+        string fileNameNote = string.Equals(Path.GetFileNameWithoutExtension(newFileName), newName, StringComparison.Ordinal)
+            ? ""
+            : $"（文件名：{newFileName}）";
+        SetStatus($"脚本已重命名为：{script.Name}{fileNameNote}");
+    }
+
+    /// <summary>
+    /// 按新脚本名分配磁盘文件名：与旧文件同名（含仅大小写不同）直接沿用；
+    /// 若已被其它脚本或磁盘上的其它文件占用则追加序号，避免覆盖别人的数据。
+    /// </summary>
+    private string AllocateRenamedScriptFile(string newName, string oldFile)
+    {
+        string fileName = SafeScriptFileName(newName);
+        if (!string.IsNullOrWhiteSpace(oldFile) &&
+            string.Equals(fileName, oldFile, StringComparison.OrdinalIgnoreCase))
+            return fileName;
+
+        string baseName = Path.GetFileNameWithoutExtension(fileName);
+        string candidate = fileName;
+        int n = 1;
+        while (IsScriptFileNameTaken(candidate, oldFile))
+            candidate = $"{baseName}_{n++}.json";
+        return candidate;
+    }
+
+    private bool IsScriptFileNameTaken(string fileName, string ownFile)
+    {
+        if (!string.IsNullOrWhiteSpace(ownFile) &&
+            string.Equals(fileName, ownFile, StringComparison.OrdinalIgnoreCase))
+            return false;
+        if (_scripts.Any(s => !string.IsNullOrWhiteSpace(s.SourceFile) &&
+                              string.Equals(s.SourceFile, fileName, StringComparison.OrdinalIgnoreCase)))
+            return true;
+        return File.Exists(Path.Combine(_scriptsDir, fileName));
     }
 
     private void CopyScriptToClipboard(ScriptDocument script)
@@ -2456,14 +2540,22 @@ public partial class MainWindow : Window, IRunProgress
         string key = (sender as System.Windows.Controls.Button)?.Tag?.ToString() ?? "";
         var slot = FindSlot(key);
         if (slot == null) return;
-        // 窗口内按键（如 Enter / Esc / Ctrl+S）允许只按单键；全局热键需要 修饰键+普通键。
-        var mode = slot.IsGlobal ? KeyCaptureMode.Combo : KeyCaptureMode.Combo;
-        var dialog = new KeyCaptureWindow(mode,
-            slot.IsGlobal ? "请按下新的热键（修饰键 + 普通键）" : "请按下按键（可只按单键，如 Enter / Esc）") { Owner = this };
-        if (dialog.ShowDialog() != true || string.IsNullOrWhiteSpace(dialog.CapturedCombo)) return;
-        slot.Value = dialog.CapturedCombo!;
-        slot.RegisterFailed = false;
-        SetStatus($"已捕获 {dialog.CapturedCombo}，点击“应用热键”后生效。");
+        // 捕获期间先卸载全局热键，避免已注册组合（如 Ctrl+Alt+Shift+R）被系统抢先触发而打断捕获。
+        _hotkeys?.UnregisterAll();
+        try
+        {
+            var dialog = new KeyCaptureWindow(KeyCaptureMode.Combo,
+                slot.IsGlobal ? "请按下新的热键（修饰键 + 普通键），Esc 取消" : "请按下按键（可只按单键，如 Enter / F1），Esc 取消") { Owner = this };
+            if (dialog.ShowDialog() != true || string.IsNullOrWhiteSpace(dialog.CapturedCombo)) return;
+            slot.Value = dialog.CapturedCombo!;
+            slot.RegisterFailed = false;
+            SetStatus($"已捕获 {dialog.CapturedCombo}，点击“应用热键”后生效。");
+        }
+        finally
+        {
+            // 只恢复当前已生效的注册，不同步槽位，避免把刚捕获但未应用的新值覆盖回旧值。
+            ApplyHotkeys(syncSlots: false);
+        }
     }
 
     private void ClearHotkeyButton_Click(object sender, RoutedEventArgs e)

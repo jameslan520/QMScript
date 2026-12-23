@@ -10,7 +10,12 @@ public sealed class HotkeySlot : System.ComponentModel.INotifyPropertyChanged
     public string Key { get; init; } = "";
     public string Label { get; init; } = "";
     public string Group { get; init; } = "全局热键";
-    public string Value { get; set; } = "";
+    private string _value = "";
+    public string Value
+    {
+        get => _value;
+        set { if (_value != value) { _value = value; OnPropertyChanged(); } }
+    }
     public bool IsGlobal => Id > 0;
 
     private bool _registerFailed;

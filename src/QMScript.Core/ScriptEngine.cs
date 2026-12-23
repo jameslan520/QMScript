@@ -54,6 +54,9 @@ public interface IGridCellLocator
 {
     /// <summary>按标题关键词定位表格窗格，截图识别选中框，返回其屏幕中心。message 返回诊断信息。viewClass 为数据视图类名关键词（默认 AfxWnd）。</summary>
     bool TryLocate(string titleKeyword, out int x, out int y, out string message, string viewClass = "AfxWnd");
+
+    /// <summary>点击前复查：把表格面板恢复到前台并把键盘焦点还给数据视图，避免点击落到遮挡窗口上。</summary>
+    void EnsureForeground();
 }
 
 /// <summary>读取屏幕像素颜色（由 Windows GDI 实现）。</summary>
@@ -282,6 +285,9 @@ public sealed class ScriptEngine
                 }
                 else
                 {
+                    // 定位到点击之间若有延时（或弹窗刚关闭），前台可能被其它窗口抢走；
+                    // 点击前再复查一次前台与数据视图焦点，保证点击落在目标表格上。
+                    _gridCellLocator.EnsureForeground();
                     var click = gridClick.ClickButton switch
                     {
                         GridClickButton.Right => MouseAction.RightClick,

@@ -1,3 +1,4 @@
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -8,6 +9,8 @@ public static class ScriptSerializer
     private static readonly JsonSerializerOptions Options = new()
     {
         WriteIndented = true,
+        // 不把中文等非 ASCII 字符转义成 \uXXXX，JSON 编辑区与磁盘文件都能直接阅读和修改
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         PropertyNameCaseInsensitive = true,
         Converters = { new JsonStringEnumConverter() }

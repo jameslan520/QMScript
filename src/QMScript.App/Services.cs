@@ -99,12 +99,14 @@ public sealed class AppUserInput : IUserInput
         string? result = null;
         void Show()
         {
-            var dlg = new ScriptInputWindow(title, message, defaultValue)
+            // 不设 Owner：主窗口运行时已隐藏，避免模态框关闭时 WPF 把主窗口重新显示/置前。
+            // 关闭后的前台与焦点还原由 ScriptDialogFocus 统一处理。
+            result = ScriptDialogFocus.Show(() =>
             {
-                Owner = _window
-            };
-            dlg.ShowDialog();
-            result = dlg.ResultValue;
+                var dlg = new ScriptInputWindow(title, message, defaultValue);
+                dlg.ShowDialog();
+                return dlg.ResultValue;
+            });
         }
         if (_window.Dispatcher.CheckAccess()) Show();
         else _window.Dispatcher.Invoke(Show);

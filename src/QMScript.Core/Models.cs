@@ -763,7 +763,8 @@ public sealed class InputCommand : ScriptCommand
     [Description("弹窗标题。")]
     public string Title { get; set; } = "脚本输入";
 
-    [Description("提示文本，支持 {{变量}} 展开，例如：请输入循环次数（1-100），当前值 {{n}}。")]
+    [Description("提示文本，支持 {{变量}} 展开；支持多行换行（点属性右侧 … 按钮打开多行编辑器，或在 JSON 里用 \\n 换行）。")]
+    [Editor("QMScript.App.MultilineTextEditor, 键鼠精灵", "System.Drawing.Design.UITypeEditor, System.Windows.Forms")]
     public string Prompt { get; set; } = "请输入：";
 
     [Description("输入框中的默认值，支持 {{变量}} 展开；用户直接回车即采用默认值。")]

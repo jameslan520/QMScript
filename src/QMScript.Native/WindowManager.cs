@@ -23,12 +23,23 @@ public sealed class WindowManager : IWindowManager
     {
         try
         {
+            if (!IsWindow(handle)) return false;
             // 子窗口句柄不能直接置前台，先提升到根窗口；且不调用 SW_SHOWNORMAL，
             // 避免把用户最大化的窗口还原成普通窗口。
             IntPtr target = GetAncestor(handle, GA_ROOT);
             if (target == IntPtr.Zero) target = handle;
             if (IsIconic(target)) ShowWindow(target, SW_RESTORE);
-            return SetForegroundWindow(target);
+            // 裸 SetForegroundWindow 常被前台锁拒绝，改用强前台（AttachThreadInput + 兜底）。
+            WinFocus.ForceForeground(target);
+            // 传入停靠面板子窗口（如 STEP 7「全局变量表」）时，还要把焦点还给面板内数据视图，
+            // 否则主框架虽置前，活动窗格仍是主编辑区，表格选中框不会重绘。
+            if (handle != target && WinFocus.IsWindow(handle))
+            {
+                IntPtr view = GridCellLocator.FindDataViewHandle(handle);
+                if (view != IntPtr.Zero) WinFocus.RestoreFocus(view);
+                else WinFocus.RestoreFocus(handle);
+            }
+            return WinFocus.GetForegroundWindow() == target;
         }
         catch { return false; }
     }
@@ -107,6 +118,22 @@ public sealed class WindowManager : IWindowManager
             string title = GetTitle(h);
             if (title.Contains(keyword, StringComparison.OrdinalIgnoreCase)) { found = h; return false; }
             return true;
+        }, IntPtr.Zero);
+        if (found != IntPtr.Zero) return found;
+
+        // 顶层找不到再遍历可见顶层窗口的可见子窗口：停靠面板（如 STEP 7「全局变量表」）
+        // 是主框架下的 ControlBar 子窗口，标题不会出现在顶层窗口枚举里。
+        EnumWindows((top, _) =>
+        {
+            if (!IsWindowVisible(top)) return true;
+            EnumChildWindows(top, (h, _) =>
+            {
+                if (!IsWindowVisible(h)) return true;
+                string title = GetTitle(h);
+                if (title.Contains(keyword, StringComparison.OrdinalIgnoreCase)) { found = h; return false; }
+                return true;
+            }, IntPtr.Zero);
+            return found == IntPtr.Zero;
         }, IntPtr.Zero);
         return found;
     }
